@@ -1,24 +1,18 @@
-//
-//  ContentView.swift
-//  DianeDOST
-//
-//  Created by Eldo on 16/11/26.
-//
-
 import SwiftUI
 
 struct ContentView: View {
-    var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
-        }
-        .padding()
-    }
-}
+    @EnvironmentObject var auth: AuthManager
 
-#Preview {
-    ContentView()
+    var body: some View {
+        Group {
+            if auth.isAuthenticated {
+                MainTabView()
+                    .transition(.opacity)
+            } else {
+                AuthView()
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: auth.isAuthenticated)
+    }
 }

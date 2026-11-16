@@ -1,0 +1,52 @@
+import Foundation
+import Combine
+
+@MainActor
+final class SessionViewModel: ObservableObject {
+    @Published var sessions: [Session] = []
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+
+    private let api = APIClient.shared
+
+    func fetchSessions(status: String? = nil) async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let result: [Session] = try await api.request(.listSessions(page: 1, limit: 20, status: status))
+            sessions = result
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    func createSession(title: String?, moodBefore: Int?) async -> Session? {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let session: Session = try await api.request(
+                .createSession,
+                body: CreateSessionRequest(title: title, moodBefore: moodBefore)
+            )
+            sessions.insert(session, at: 0)
+            return session
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
+    func closeSession(id: String, moodAfter: Int?, summary: String?) async {
+        do {
+            let updated: Session = try await api.request(
+                .closeSession(id: id),
+                body: CloseSessionRequest(moodAfter: moodAfter, summary: summary)
+            )
+            if let idx = sessions.firstIndex(where: { $0.id == id }) {
+                sessions[idx] = updated
+            }
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+}
