@@ -1227,100 +1227,664 @@ struct SelfTestCard: View {
     }
 }
 
-// MARK: - Status Pill
+// MARK: - New Session Sheet  (4-step wizard)
 
-struct StatusPill: View {
-    let status: SessionStatus
+private enum ExpertChoice { case diane, manual }
+private enum SessionMode  { case chat, voice, video }
 
-    var color: Color {
-        switch status {
-        case .active:   return .dianePrimary
-        case .closed:   return .dianeMoodHigh
-        case .archived: return .dianeTextSecondary
-        }
-    }
-
-    var body: some View {
-        Text(status.rawValue.capitalized)
-            .font(.dianeCaption)
-            .foregroundStyle(color)
-            .padding(.horizontal, Spacing.sm)
-            .padding(.vertical, Spacing.xs)
-            .background(color.opacity(0.15), in: Capsule())
-    }
+private struct TopicCategory: Identifiable {
+    let id = UUID()
+    let name: String
+    let icon: String
+    let color: Color
+    let subtitle: String
+    let topics: [TopicItem]
 }
 
-// MARK: - New Session Sheet
+private struct TopicItem: Identifiable, Hashable {
+    let id = UUID()
+    let title: String
+    let subtitle: String
+    let icon: String
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    static func == (l: TopicItem, r: TopicItem) -> Bool { l.id == r.id }
+}
+
+private let topicCategories: [TopicCategory] = [
+    .init(
+        name: "Anxiety & Stress", icon: "brain.head.profile", color: Color(hex: "7B6CF0"),
+        subtitle: "Manage worry, panic, and daily pressure",
+        topics: [
+            .init(title: "Generalized Anxiety",      subtitle: "Persistent worry and overthinking",          icon: "waveform.path.ecg"),
+            .init(title: "Panic Attacks",             subtitle: "Sudden intense fear episodes",               icon: "bolt.heart"),
+            .init(title: "Stress & Burnout",          subtitle: "Overwhelm from work or life demands",        icon: "flame.fill"),
+            .init(title: "Social Anxiety",            subtitle: "Fear of judgment in social situations",      icon: "person.3.fill"),
+            .init(title: "Performance Anxiety",       subtitle: "Pressure around exams, work, or sports",     icon: "chart.line.uptrend.xyaxis"),
+            .init(title: "Health Anxiety",            subtitle: "Excessive worry about illness",              icon: "cross.case.fill"),
+        ]
+    ),
+    .init(
+        name: "Mood & Depression", icon: "cloud.drizzle.fill", color: Color(hex: "3A7FC1"),
+        subtitle: "Navigate low mood, sadness, and motivation",
+        topics: [
+            .init(title: "Depression",                subtitle: "Persistent sadness and hopelessness",        icon: "moon.zzz.fill"),
+            .init(title: "Low Motivation",            subtitle: "Difficulty starting or completing tasks",    icon: "battery.25percent"),
+            .init(title: "Emotional Numbness",        subtitle: "Feeling disconnected or empty",              icon: "circle.dashed"),
+            .init(title: "Seasonal Mood Changes",     subtitle: "Mood shifts tied to seasons or weather",     icon: "cloud.sun.fill"),
+            .init(title: "Postpartum Mood",           subtitle: "Emotional changes after childbirth",         icon: "figure.and.child.holdinghands"),
+            .init(title: "Bipolar Mood Patterns",     subtitle: "Managing highs and lows",                    icon: "arrow.up.arrow.down"),
+        ]
+    ),
+    .init(
+        name: "Relationships", icon: "person.2.fill", color: Color(hex: "C0396B"),
+        subtitle: "Build healthier connections with others",
+        topics: [
+            .init(title: "Romantic Relationships",    subtitle: "Intimacy, trust, and communication",         icon: "heart.fill"),
+            .init(title: "Family Dynamics",           subtitle: "Navigating family conflict and roles",        icon: "house.fill"),
+            .init(title: "Friendship & Social Life",  subtitle: "Building and maintaining friendships",        icon: "person.3.sequence.fill"),
+            .init(title: "Boundaries",                subtitle: "Setting and respecting personal limits",      icon: "shield.fill"),
+            .init(title: "Loneliness & Isolation",    subtitle: "Feeling disconnected from others",           icon: "person.fill.xmark"),
+            .init(title: "Communication Skills",      subtitle: "Expressing yourself clearly and kindly",      icon: "bubble.left.and.bubble.right.fill"),
+            .init(title: "Codependency",              subtitle: "Unhealthy reliance on others",               icon: "link"),
+        ]
+    ),
+    .init(
+        name: "Self-Discovery", icon: "sparkles", color: Color(hex: "9B59B6"),
+        subtitle: "Understand who you are and who you want to be",
+        topics: [
+            .init(title: "Self-Esteem",               subtitle: "Building confidence and self-worth",         icon: "star.fill"),
+            .init(title: "Identity & Values",         subtitle: "Clarifying what matters most to you",        icon: "person.crop.circle.badge.questionmark"),
+            .init(title: "Life Purpose",              subtitle: "Finding meaning and direction",              icon: "map.fill"),
+            .init(title: "Personal Growth",           subtitle: "Becoming the best version of yourself",      icon: "arrow.up.forward.circle.fill"),
+            .init(title: "Perfectionism",             subtitle: "Letting go of unrealistic standards",        icon: "checkmark.seal.fill"),
+            .init(title: "Inner Critic",              subtitle: "Quieting harsh self-judgment",               icon: "speaker.slash.fill"),
+        ]
+    ),
+    .init(
+        name: "Life & Career", icon: "briefcase.fill", color: Color(hex: "C98A1A"),
+        subtitle: "Navigate work, decisions, and major changes",
+        topics: [
+            .init(title: "Career Stress",             subtitle: "Pressure, burnout, or job dissatisfaction",  icon: "building.2.fill"),
+            .init(title: "Academic Pressure",         subtitle: "Exams, grades, and student life stress",     icon: "graduationcap.fill"),
+            .init(title: "Decision-Making",           subtitle: "Clarity on big life choices",                icon: "arrow.triangle.branch"),
+            .init(title: "Grief & Loss",              subtitle: "Processing death, breakups, or endings",     icon: "leaf.fill"),
+            .init(title: "Life Transitions",          subtitle: "Moving, divorce, retirement, new roles",     icon: "arrow.2.squarepath"),
+            .init(title: "Financial Stress",          subtitle: "Anxiety around money and security",          icon: "dollarsign.circle.fill"),
+            .init(title: "Work-Life Balance",         subtitle: "Reclaiming time and energy",                 icon: "scale.3d"),
+        ]
+    ),
+    .init(
+        name: "Emotional Wellness", icon: "heart.text.square.fill", color: Color(hex: "E5534B"),
+        subtitle: "Regulate emotions and build resilience",
+        topics: [
+            .init(title: "Emotional Regulation",      subtitle: "Managing intense or overwhelming feelings",  icon: "dial.medium.fill"),
+            .init(title: "Anger Management",          subtitle: "Understanding and channeling anger",         icon: "flame"),
+            .init(title: "Impulse Control",           subtitle: "Pausing before reacting",                    icon: "hand.raised.fill"),
+            .init(title: "Trauma & PTSD",             subtitle: "Healing from past painful experiences",      icon: "bandage.fill"),
+            .init(title: "Grief Processing",          subtitle: "Working through loss at your own pace",      icon: "cloud.rain.fill"),
+            .init(title: "Emotional Intelligence",    subtitle: "Reading and responding to emotions wisely",  icon: "brain"),
+        ]
+    ),
+    .init(
+        name: "Self-Improvement", icon: "bolt.heart.fill", color: Color(hex: "3DAD78"),
+        subtitle: "Build habits and routines for daily wellness",
+        topics: [
+            .init(title: "Sleep & Rest",              subtitle: "Improving sleep quality and routines",       icon: "moon.fill"),
+            .init(title: "Mindfulness",               subtitle: "Staying present and grounded",               icon: "leaf"),
+            .init(title: "Habit Building",            subtitle: "Creating and sticking to healthy habits",    icon: "checkmark.circle.fill"),
+            .init(title: "Morning Routines",          subtitle: "Starting your day with intention",           icon: "sunrise.fill"),
+            .init(title: "Productivity",              subtitle: "Focus, time management, and flow",           icon: "timer"),
+            .init(title: "Journaling",                subtitle: "Reflective writing for self-awareness",      icon: "pencil.and.list.clipboard"),
+            .init(title: "Gratitude Practice",        subtitle: "Shifting focus to what's going well",        icon: "hands.sparkles.fill"),
+            .init(title: "Digital Detox",             subtitle: "Reducing screen time and tech stress",       icon: "iphone.slash"),
+            .init(title: "Physical Wellness",         subtitle: "Movement, nutrition, and body care",         icon: "figure.run"),
+            .init(title: "Goal Setting",              subtitle: "Defining and pursuing meaningful goals",     icon: "target"),
+            .init(title: "Time Management",           subtitle: "Prioritising what truly matters",            icon: "clock.fill"),
+        ]
+    ),
+    .init(
+        name: "Inclusive Care", icon: "rainbow", color: Color(hex: "FF6B9D"),
+        subtitle: "Affirming support for every identity",
+        topics: [
+            .init(title: "LGBTQIA+ Affirming Care",   subtitle: "Safe, inclusive therapeutic support",        icon: "heart.fill"),
+            .init(title: "Gender Identity",           subtitle: "Exploring and affirming your gender",        icon: "person.fill.questionmark"),
+            .init(title: "Coming Out Support",        subtitle: "Navigating disclosure to family & friends",  icon: "door.left.hand.open"),
+            .init(title: "Sexual Wellness",           subtitle: "Healthy attitudes toward intimacy",          icon: "heart.circle.fill"),
+            .init(title: "Minority Stress",           subtitle: "Coping with discrimination and stigma",      icon: "shield.lefthalf.filled"),
+            .init(title: "Cultural Identity",         subtitle: "Navigating heritage, race, and belonging",   icon: "globe.americas.fill"),
+        ]
+    ),
+]
 
 struct NewSessionSheet: View {
     let onSessionCreated: (Session) -> Void
     @StateObject private var vm = SessionViewModel()
     @Environment(\.dismiss) var dismiss
-    @State private var title = ""
-    @State private var moodBefore: Double = 5
+
+    @State private var step = 0                          // 0 expert · 1 category · 2 subcategory · 3 mode · 4 date
+    @State private var expertChoice: ExpertChoice = .diane
+    @State private var selectedCategory: TopicCategory? = nil
+    @State private var selectedTopics: Set<TopicItem> = []
+    @State private var sessionMode: SessionMode = .chat
+    @State private var selectedDate = Date()
     @State private var pendingSession: Session?
+
+    private let totalSteps = 5
 
     var body: some View {
         NavigationStack {
             ZStack {
                 LinearGradient.dianeBackground.ignoresSafeArea()
 
-                VStack(spacing: Spacing.xl) {
-                    VStack(spacing: Spacing.xs) {
-                        Text("How are you feeling?")
-                            .font(.dianeHeadline)
-                            .foregroundStyle(Color.dianeTextPrimary)
-                        Text("Rate your mood before we begin")
-                            .font(.dianeBody)
-                            .foregroundStyle(Color.dianeTextSecondary)
-                    }
-
-                    VStack(spacing: Spacing.sm) {
-                        Text("\(Int(moodBefore))")
-                            .font(.system(size: 56, weight: .bold, design: .rounded))
-                            .foregroundStyle(moodColor(for: Int(moodBefore)))
-
-                        Slider(value: $moodBefore, in: 1...10, step: 1)
-                            .tint(moodColor(for: Int(moodBefore)))
-                            .padding(.horizontal, Spacing.lg)
-                    }
-
-                    DianeTextField(placeholder: "Session title (optional)", text: $title)
+                VStack(spacing: 0) {
+                    // ── Progress bar ──────────────────────────────────
+                    progressBar
                         .padding(.horizontal, Spacing.lg)
+                        .padding(.top, Spacing.md)
+                        .padding(.bottom, Spacing.xl)
 
-                    if let error = vm.errorMessage {
-                        DianeErrorBanner(message: error)
-                            .padding(.horizontal, Spacing.lg)
+                    // ── Step content ──────────────────────────────────
+                    ZStack {
+                        if step == 0 { step0.transition(stepTransition(forward: true)) }
+                        if step == 1 { step1.transition(stepTransition(forward: step > 0)) }
+                        if step == 2 { step2.transition(stepTransition(forward: step > 1)) }
+                        if step == 3 { step3.transition(stepTransition(forward: step > 2)) }
+                        if step == 4 { step4.transition(stepTransition(forward: step > 3)) }
                     }
+                    .animation(Motion.smooth, value: step)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    DianePrimaryButton("Begin Session", isLoading: vm.isLoading) {
-                        Task {
-                            if let session = await vm.createSession(
-                                title: title.isEmpty ? nil : title,
-                                moodBefore: Int(moodBefore)
-                            ) {
-                                pendingSession = session
-                                dismiss()
-                            }
-                        }
-                    }
-                    .padding(.horizontal, Spacing.lg)
-
-                    Spacer()
+                    // ── Navigation buttons ────────────────────────────
+                    navButtons
+                        .padding(.horizontal, Spacing.lg)
+                        .padding(.bottom, Spacing.xl)
                 }
-                .padding(.top, Spacing.xl)
             }
-            .navigationTitle("New Session")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                         .foregroundStyle(Color.dianeTextSecondary)
                 }
+                ToolbarItem(placement: .principal) {
+                    Text(stepTitle)
+                        .font(.dianeLabel)
+                        .foregroundStyle(Color.dianeTextSecondary)
+                }
             }
         }
         .onDisappear {
-            if let session = pendingSession { onSessionCreated(session) }
+            if let s = pendingSession { onSessionCreated(s) }
+        }
+    }
+
+    // MARK: Progress bar
+    private var progressBar: some View {
+        HStack(spacing: Spacing.xs) {
+            ForEach(0..<totalSteps, id: \.self) { i in
+                Capsule()
+                    .fill(i <= step ? Color.dianePrimary : Color.dianeBorder)
+                    .frame(height: 4)
+                    .animation(Motion.smooth, value: step)
+            }
+        }
+    }
+
+    private var stepTitle: String {
+        switch step {
+        case 0: return "Step 1 of 5 · Expert"
+        case 1: return "Step 2 of 5 · Focus Area"
+        case 2: return "Step 2 of 5 · \(selectedCategory?.name ?? "Topics")"
+        case 3: return "Step 3 of 5 · Session Mode"
+        default: return "Step 4 of 5 · Schedule"
+        }
+    }
+
+    private func stepTransition(forward: Bool) -> AnyTransition {
+        .asymmetric(
+            insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+            removal:   .move(edge: forward ? .leading  : .trailing).combined(with: .opacity)
+        )
+    }
+
+    // MARK: - Step 0 · Expert choice
+    private var step0: some View {
+        VStack(spacing: Spacing.xl) {
+            stepHeader(
+                icon: "person.badge.shield.checkmark.fill",
+                iconColor: Color(hex: "7B6CF0"),
+                title: "Choose Your Expert",
+                subtitle: "How would you like to be matched with a therapist?"
+            )
+
+            VStack(spacing: Spacing.md) {
+                expertCard(
+                    choice: .diane,
+                    icon: "sparkles",
+                    title: "Let DIANE Choose",
+                    subtitle: "Our AI matches you with the best-fit expert based on your needs and history",
+                    accentColor: Color(hex: "7B6CF0")
+                )
+                expertCard(
+                    choice: .manual,
+                    icon: "person.crop.circle.badge.checkmark",
+                    title: "Choose My Expert",
+                    subtitle: "Browse and select a licensed therapist or counselor yourself",
+                    accentColor: Color(hex: "3A7FC1")
+                )
+            }
+            .padding(.horizontal, Spacing.lg)
+
+            Spacer()
+        }
+    }
+
+    @ViewBuilder
+    private func expertCard(choice: ExpertChoice, icon: String, title: String, subtitle: String, accentColor: Color) -> some View {
+        let isSelected = expertChoice == choice
+        Button { withAnimation(Motion.smooth) { expertChoice = choice } } label: {
+            HStack(spacing: Spacing.md) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: Radius.md)
+                        .fill(isSelected ? accentColor : accentColor.opacity(0.10))
+                        .frame(width: 52, height: 52)
+                    Image(systemName: icon)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(isSelected ? .white : accentColor)
+                }
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text(title)
+                        .font(.dianeSubhead)
+                        .foregroundStyle(Color.dianeTextPrimary)
+                    Text(subtitle)
+                        .font(.dianeCaption)
+                        .foregroundStyle(Color.dianeTextSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(isSelected ? accentColor : Color.dianeBorder)
+            }
+            .padding(Spacing.md)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.lg)
+                    .fill(isSelected ? accentColor.opacity(0.06) : Color.dianeSurface)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                        .strokeBorder(isSelected ? accentColor.opacity(0.5) : Color.dianeBorder,
+                                      lineWidth: isSelected ? 1.5 : 1))
+            )
+            .dianeElevation(Elevation.low)
+        }
+        .buttonStyle(.plain)
+        .animation(Motion.smooth, value: isSelected)
+    }
+
+    // MARK: - Step 1 · Category list
+    private var step1: some View {
+        VStack(spacing: 0) {
+            stepHeader(
+                icon: "list.bullet.rectangle.portrait.fill",
+                iconColor: Color(hex: "3A7FC1"),
+                title: "What Would You Like to Work On?",
+                subtitle: "Choose a focus area to get started"
+            )
+            .padding(.horizontal, Spacing.lg)
+            .padding(.bottom, Spacing.lg)
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: Spacing.sm) {
+                    ForEach(topicCategories) { cat in
+                        categoryCard(cat)
+                    }
+                }
+                .padding(.horizontal, Spacing.lg)
+                .padding(.bottom, Spacing.lg)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func categoryCard(_ cat: TopicCategory) -> some View {
+        Button {
+            withAnimation(Motion.smooth) {
+                selectedCategory = cat
+                selectedTopics.removeAll()
+                step = 2
+            }
+        } label: {
+            HStack(spacing: Spacing.md) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: Radius.md)
+                        .fill(cat.color.opacity(0.12))
+                        .frame(width: 48, height: 48)
+                    Image(systemName: cat.icon)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(cat.color)
+                }
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text(cat.name)
+                        .font(.dianeSubhead)
+                        .foregroundStyle(Color.dianeTextPrimary)
+                    Text(cat.subtitle)
+                        .font(.dianeCaption)
+                        .foregroundStyle(Color.dianeTextSecondary)
+                }
+                Spacer()
+                HStack(spacing: Spacing.xs) {
+                    Text("\(cat.topics.count)")
+                        .font(.dianeCaption)
+                        .foregroundStyle(cat.color)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.dianeTextPlaceholder)
+                }
+            }
+            .padding(Spacing.md)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.lg)
+                    .fill(Color.dianeSurface)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
+            )
+            .dianeElevation(Elevation.low)
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Step 2 · Subcategory list
+    private var step2: some View {
+        VStack(spacing: 0) {
+            if let cat = selectedCategory {
+                // Back-to-categories breadcrumb
+                Button {
+                    withAnimation(Motion.smooth) { step = 1 }
+                } label: {
+                    HStack(spacing: Spacing.xs) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(cat.name)
+                            .font(.dianeLabel)
+                    }
+                    .foregroundStyle(cat.color)
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Spacing.lg)
+                .padding(.bottom, Spacing.sm)
+
+                stepHeader(
+                    icon: cat.icon,
+                    iconColor: cat.color,
+                    title: "Pick Your Topics",
+                    subtitle: "Select all that apply — you can choose more than one"
+                )
+                .padding(.horizontal, Spacing.lg)
+                .padding(.bottom, Spacing.lg)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: Spacing.sm) {
+                        ForEach(cat.topics) { topic in
+                            topicCard(topic, color: cat.color)
+                        }
+                    }
+                    .padding(.horizontal, Spacing.lg)
+                    .padding(.bottom, Spacing.lg)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func topicCard(_ topic: TopicItem, color: Color) -> some View {
+        let isSelected = selectedTopics.contains(topic)
+        Button {
+            withAnimation(Motion.smooth) {
+                if isSelected { selectedTopics.remove(topic) }
+                else          { selectedTopics.insert(topic) }
+            }
+        } label: {
+            HStack(spacing: Spacing.md) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: Radius.sm)
+                        .fill(isSelected ? color : color.opacity(0.10))
+                        .frame(width: 40, height: 40)
+                    Image(systemName: topic.icon)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(isSelected ? .white : color)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(topic.title)
+                        .font(.dianeSubhead)
+                        .foregroundStyle(Color.dianeTextPrimary)
+                    Text(topic.subtitle)
+                        .font(.dianeCaption)
+                        .foregroundStyle(Color.dianeTextSecondary)
+                }
+                Spacer()
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(isSelected ? color : Color.dianeBorder)
+                    .animation(Motion.smooth, value: isSelected)
+            }
+            .padding(Spacing.md)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.lg)
+                    .fill(isSelected ? color.opacity(0.06) : Color.dianeSurface)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                        .strokeBorder(isSelected ? color.opacity(0.5) : Color.dianeBorder,
+                                      lineWidth: isSelected ? 1.5 : 1))
+            )
+            .dianeElevation(Elevation.low)
+        }
+        .buttonStyle(.plain)
+        .animation(Motion.smooth, value: isSelected)
+    }
+
+    // MARK: - Step 3 · Session mode
+    private var step3: some View {
+        VStack(spacing: Spacing.xl) {
+            stepHeader(
+                icon: "rectangle.on.rectangle.angled",
+                iconColor: Color(hex: "C0396B"),
+                title: "Choose Session Mode",
+                subtitle: "How would you like to connect with your therapist?"
+            )
+
+            VStack(spacing: Spacing.md) {
+                modeCard(.chat,  icon: "bubble.left.and.bubble.right.fill", title: "Chat Session",
+                         subtitle: "Text-based therapy at your own pace, anytime",
+                         color: Color(hex: "7B6CF0"))
+                modeCard(.voice, icon: "mic.fill", title: "Voice Call",
+                         subtitle: "Speak directly with your therapist over audio",
+                         color: Color(hex: "3DAD78"))
+                modeCard(.video, icon: "video.fill", title: "Video Session",
+                         subtitle: "Face-to-face therapy for a more personal connection",
+                         color: Color(hex: "3A7FC1"))
+            }
+            .padding(.horizontal, Spacing.lg)
+
+            Spacer()
+        }
+    }
+
+    @ViewBuilder
+    private func modeCard(_ mode: SessionMode, icon: String, title: String, subtitle: String, color: Color) -> some View {
+        let isSelected = sessionMode == mode
+        Button { withAnimation(Motion.smooth) { sessionMode = mode } } label: {
+            HStack(spacing: Spacing.md) {
+                ZStack {
+                    Circle()
+                        .fill(isSelected ? color : color.opacity(0.10))
+                        .frame(width: 52, height: 52)
+                    Image(systemName: icon)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(isSelected ? .white : color)
+                }
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text(title)
+                        .font(.dianeSubhead)
+                        .foregroundStyle(Color.dianeTextPrimary)
+                    Text(subtitle)
+                        .font(.dianeCaption)
+                        .foregroundStyle(Color.dianeTextSecondary)
+                }
+                Spacer()
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(isSelected ? color : Color.dianeBorder)
+            }
+            .padding(Spacing.md)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.lg)
+                    .fill(isSelected ? color.opacity(0.06) : Color.dianeSurface)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                        .strokeBorder(isSelected ? color.opacity(0.5) : Color.dianeBorder,
+                                      lineWidth: isSelected ? 1.5 : 1))
+            )
+            .dianeElevation(Elevation.low)
+        }
+        .buttonStyle(.plain)
+        .animation(Motion.smooth, value: isSelected)
+    }
+
+    // MARK: - Step 4 · Date & time
+    private var step4: some View {
+        VStack(spacing: Spacing.xl) {
+            stepHeader(
+                icon: "calendar.badge.clock",
+                iconColor: Color(hex: "C98A1A"),
+                title: "Pick a Date & Time",
+                subtitle: "Choose when you'd like your session to begin"
+            )
+
+            VStack(spacing: 0) {
+                DatePicker(
+                    "",
+                    selection: $selectedDate,
+                    in: Date()...,
+                    displayedComponents: [.date, .hourAndMinute]
+                )
+                .datePickerStyle(.graphical)
+                .tint(Color.dianePrimary)
+                .padding(.horizontal, Spacing.md)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: Radius.lg)
+                    .fill(Color.dianeSurface)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
+            )
+            .padding(.horizontal, Spacing.lg)
+
+            if let error = vm.errorMessage {
+                DianeErrorBanner(message: error)
+                    .padding(.horizontal, Spacing.lg)
+            }
+
+            Spacer()
+        }
+    }
+
+    // MARK: - Nav buttons
+    private var navButtons: some View {
+        HStack(spacing: Spacing.md) {
+            if step > 0 && step != 1 {
+                Button {
+                    withAnimation(Motion.smooth) {
+                        // Back from subcategory goes to category list
+                        step = step == 2 ? 1 : step - 1
+                    }
+                } label: {
+                    HStack(spacing: Spacing.xs) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("Back")
+                            .font(.dianeLabel)
+                    }
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Spacing.md)
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.lg)
+                            .fill(Color.dianeSurface)
+                            .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                                .strokeBorder(Color.dianeBorder, lineWidth: 1))
+                    )
+                }
+                .buttonStyle(.plain)
+                .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+
+            if step < totalSteps - 1 {
+                // Step 1 (category list) has no Continue — tapping a card advances
+                if step != 1 {
+                    let canContinue = !(step == 2 && selectedTopics.isEmpty)
+                    Button {
+                        withAnimation(Motion.smooth) { step += 1 }
+                    } label: {
+                        HStack(spacing: Spacing.xs) {
+                            Text("Continue")
+                                .font(.dianeLabel)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, Spacing.md)
+                        .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.lg))
+                        .shadow(color: Color.dianePrimary.opacity(0.35), radius: 10, y: 4)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canContinue)
+                    .opacity(canContinue ? 1 : 0.5)
+                }
+            } else {
+                DianePrimaryButton("Begin Session", isLoading: vm.isLoading) {
+                    Task {
+                        let modeTitle: String
+                        switch sessionMode {
+                        case .chat:  modeTitle = "Chat Session"
+                        case .voice: modeTitle = "Voice Call"
+                        case .video: modeTitle = "Video Session"
+                        }
+                        let topicList = selectedTopics.prefix(3).map(\.title).joined(separator: ", ")
+                        let title = topicList.isEmpty ? modeTitle : "\(modeTitle) · \(topicList)"
+                        if let session = await vm.createSession(title: title, moodBefore: 5) {
+                            pendingSession = session
+                            dismiss()
+                        }
+                    }
+                }
+            }
+        }
+        .animation(Motion.smooth, value: step)
+    }
+
+    // MARK: - Shared step header
+    @ViewBuilder
+    private func stepHeader(icon: String, iconColor: Color, title: String, subtitle: String) -> some View {
+        VStack(spacing: Spacing.md) {
+            ZStack {
+                Circle()
+                    .fill(iconColor.opacity(0.12))
+                    .frame(width: 72, height: 72)
+                Image(systemName: icon)
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(iconColor)
+            }
+            VStack(spacing: Spacing.xs) {
+                Text(title)
+                    .font(.dianeHeadline)
+                    .foregroundStyle(Color.dianeTextPrimary)
+                    .multilineTextAlignment(.center)
+                Text(subtitle)
+                    .font(.dianeBody)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .multilineTextAlignment(.center)
+            }
         }
     }
 }
+
+

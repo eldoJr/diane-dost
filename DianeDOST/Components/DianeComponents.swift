@@ -449,6 +449,30 @@ struct DianeSidebar: View {
 }
 
 // ─────────────────────────────────────────────
+// MARK: - StatusPill
+// ─────────────────────────────────────────────
+struct StatusPill: View {
+    let status: SessionStatus
+
+    private var color: Color {
+        switch status {
+        case .active:   return .dianePrimary
+        case .closed:   return .dianeMoodHigh
+        case .archived: return .dianeTextSecondary
+        }
+    }
+
+    var body: some View {
+        Text(status.rawValue.capitalized)
+            .font(.dianeCaption)
+            .foregroundStyle(color)
+            .padding(.horizontal, Spacing.sm)
+            .padding(.vertical, Spacing.xs)
+            .background(color.opacity(0.15), in: Capsule())
+    }
+}
+
+// ─────────────────────────────────────────────
 // MARK: - DianePill  (tag / filter chip)
 // Gestalt: radius-pill, motion-default
 // ─────────────────────────────────────────────

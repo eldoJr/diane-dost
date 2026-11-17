@@ -152,5 +152,5 @@ final class APIClient {
 }
 
 private struct APIErrorResponse: Decodable { let error: String }
-private struct EmptyResponse: Decodable {}
+struct EmptyResponse: Decodable {}
 private struct HealthResponse: Decodable { let status: String }
