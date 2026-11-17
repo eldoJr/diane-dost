@@ -15,6 +15,11 @@ final class ChatViewModel: ObservableObject {
         self.session = session
     }
 
+    func refresh() {
+        messages.removeAll()
+        errorMessage = nil
+    }
+
     func send(content: String) async {
         guard !content.trimmingCharacters(in: .whitespaces).isEmpty else { return }
 
@@ -29,11 +34,16 @@ final class ChatViewModel: ObservableObject {
                 body: ChatRequest(content: content)
             )
             isTyping = false
-            messages.append(ChatMessage(content: response.reply, role: .assistant))
+            messages.append(ChatMessage(content: response.reply, role: .assistant, isStreaming: true))
         } catch {
             isTyping = false
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
+    }
+
+    func finishStreaming(id: UUID) {
+        guard let i = messages.firstIndex(where: { $0.id == id }) else { return }
+        messages[i].isStreaming = false
     }
 
     func endSession() async {

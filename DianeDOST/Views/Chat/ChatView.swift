@@ -14,6 +14,8 @@ struct ChatView: View {
         _vm = StateObject(wrappedValue: ChatViewModel(session: session))
     }
 
+    private var isActive: Bool { session.status == .active && !vm.sessionEnded }
+
     var body: some View {
         ZStack {
             LinearGradient.dianeBackground.ignoresSafeArea()
@@ -23,57 +25,108 @@ struct ChatView: View {
                     LazyVStack(spacing: Spacing.sm) {
                         if vm.messages.isEmpty {
                             WelcomePrompt()
-                                .padding(.top, Spacing.xl)
+                                .padding(.top, Spacing.xxl)
                         }
                         ForEach(vm.messages) { msg in
-                            ChatBubble(message: msg)
+                            ChatBubble(message: msg, onStreamDone: { vm.finishStreaming(id: msg.id) })
                                 .id(msg.id)
                                 .padding(.horizontal, Spacing.md)
                         }
                         if vm.isTyping {
-                            HStack {
-                                TypingIndicator()
-                                    .padding(.horizontal, Spacing.md)
-                                Spacer()
-                            }
-                            .id("typing")
+                            TypingIndicator()
+                                .padding(.horizontal, Spacing.md)
+                                .id("typing")
+                                .transition(.asymmetric(
+                                    insertion: .scale(scale: 0.88, anchor: .bottomLeading).combined(with: .opacity),
+                                    removal: .opacity
+                                ))
                         }
                     }
                     .padding(.vertical, Spacing.md)
+                    .animation(.spring(response: 0.4, dampingFraction: 0.72), value: vm.messages.count)
+                    .animation(.spring(response: 0.35, dampingFraction: 0.8), value: vm.isTyping)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: vm.messages.count) {
-                    withAnimation { proxy.scrollTo(vm.messages.last?.id, anchor: .bottom) }
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.72)) {
+                        proxy.scrollTo(vm.messages.last?.id, anchor: .bottom)
+                    }
                 }
                 .onChange(of: vm.isTyping) {
-                    if vm.isTyping { withAnimation { proxy.scrollTo("typing", anchor: .bottom) } }
+                    if vm.isTyping {
+                        withAnimation(Motion.smooth) { proxy.scrollTo("typing", anchor: .bottom) }
+                    }
                 }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if session.status == .active && !vm.sessionEnded {
-                InputBar(text: $inputText, isFocused: $inputFocused) {
-                    let content = inputText.trimmingCharacters(in: .whitespaces)
-                    guard !content.isEmpty else { return }
-                    inputText = ""
-                    Task { await vm.send(content: content) }
+            if isActive {
+                VStack(spacing: 0) {
+                    Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
+                    InputBar(text: $inputText, isFocused: $inputFocused) {
+                        let content = inputText.trimmingCharacters(in: .whitespaces)
+                        guard !content.isEmpty else { return }
+                        inputText = ""
+                        Task { await vm.send(content: content) }
+                    }
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.vertical, Spacing.sm)
+                    .background(Color.dianeChrome)
                 }
-                .padding(.horizontal, Spacing.md)
-                .padding(.vertical, Spacing.sm)
-                .background(.ultraThinMaterial)
             }
         }
-        .navigationTitle(session.title ?? "Session")
+        .navigationBarBackButtonHidden(true)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(session.status == .active && !vm.sessionEnded)
         .toolbar {
-            if session.status == .active && !vm.sessionEnded {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("End") { showEndConfirm = true }
-                        .foregroundStyle(Color.dianeSecondary)
-                        .font(.dianeSubhead)
+            ToolbarItem(placement: .navigationBarLeading) {
+                Menu {
+                    Button(action: { dismiss() }) {
+                        Label("Back", systemImage: "chevron.left")
+                    }
+                    if isActive {
+                        Divider()
+                        Button(role: .destructive, action: { showEndConfirm = true }) {
+                            Label("End Session", systemImage: "stop.circle")
+                        }
+                    }
+                } label: {
+                    HStack(spacing: Spacing.sm) {
+                        ZStack(alignment: .bottomTrailing) {
+                            DianeAvatar(size: 32)
+                            if isActive {
+                                Circle()
+                                    .fill(Color.dianeSuccess)
+                                    .frame(width: 9, height: 9)
+                                    .overlay(Circle().strokeBorder(Color.dianeChrome, lineWidth: 1.5))
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Diane")
+                                .font(.dianeSubhead)
+                                .foregroundStyle(Color.dianeTextPrimary)
+                            Text(isActive ? "Active now" : (session.title ?? "Session"))
+                                .font(.dianeCaption)
+                                .foregroundStyle(isActive ? Color.dianeSuccess : Color.dianeTextSecondary)
+                                .lineLimit(1)
+                        }
+                    }
                 }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+            }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button(action: { vm.refresh() }) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.dianeTextSecondary)
+                        .frame(width: 32, height: 32)
+                        .overlay(Circle().strokeBorder(Color.dianeBorder, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
             }
         }
+        .toolbarBackground(Color.dianeChrome, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .confirmationDialog("End this session?", isPresented: $showEndConfirm, titleVisibility: .visible) {
             Button("End Session", role: .destructive) {
                 Task {
@@ -98,75 +151,21 @@ struct ChatView: View {
 
 struct WelcomePrompt: View {
     var body: some View {
-        VStack(spacing: Spacing.sm) {
-            Circle()
-                .fill(LinearGradient.dianePrimary)
-                .frame(width: 56, height: 56)
-                .overlay(
-                    Text("D")
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                )
-                .shadow(color: Color.dianePrimary.opacity(0.5), radius: 16)
+        VStack(spacing: Spacing.md) {
+            DianeAvatar(size: 56)
+                .shadow(color: Color.dianePrimary.opacity(0.20), radius: 16)
 
-            Text("Hi, I'm DIANE")
-                .font(.dianeHeadline)
-                .foregroundStyle(Color.dianeTextPrimary)
-
-            Text("I'm here to listen. What's on your mind?")
-                .font(.dianeBody)
-                .foregroundStyle(Color.dianeTextSecondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(Spacing.xl)
-    }
-}
-
-// MARK: - Input Bar
-
-struct InputBar: View {
-    @Binding var text: String
-    var isFocused: FocusState<Bool>.Binding
-    let onSend: () -> Void
-
-    var body: some View {
-        HStack(alignment: .bottom, spacing: Spacing.sm) {
-            ZStack(alignment: .leading) {
-                if text.isEmpty {
-                    Text("Message DIANE...")
-                        .font(.dianeBody)
-                        .foregroundStyle(Color.dianeTextSecondary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 8)
-                        .allowsHitTesting(false)
-                }
-                TextEditor(text: $text)
-                    .font(.dianeBody)
+            VStack(spacing: Spacing.xs) {
+                Text("Hi, I'm Diane")
+                    .font(.dianeSubhead)
                     .foregroundStyle(Color.dianeTextPrimary)
-                    .scrollContentBackground(.hidden)
-                    .frame(minHeight: 36, maxHeight: 120)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .focused(isFocused)
+                Text("I'm here to listen. What's on your mind?")
+                    .font(.dianeBodySmall)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .multilineTextAlignment(.center)
             }
-            .padding(.horizontal, Spacing.sm)
-            .padding(.vertical, Spacing.xs)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: Radius.xl))
-            .overlay(
-                RoundedRectangle(cornerRadius: Radius.xl)
-                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
-            )
-
-            Button(action: onSend) {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 34))
-                    .foregroundStyle(
-                        text.trimmingCharacters(in: .whitespaces).isEmpty
-                            ? Color.dianeTextSecondary
-                            : Color.dianeSecondary
-                    )
-            }
-            .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
         }
+        .padding(.horizontal, Spacing.xxl)
     }
 }
 
@@ -189,18 +188,17 @@ struct CloseSessionSheet: View {
                 VStack(spacing: Spacing.xl) {
                     VStack(spacing: Spacing.xs) {
                         Text("Session Complete")
-                            .font(.dianeHeadline)
+                            .font(.dianeSubhead)
                             .foregroundStyle(Color.dianeTextPrimary)
                         Text("How are you feeling now?")
-                            .font(.dianeBody)
+                            .font(.dianeBodySmall)
                             .foregroundStyle(Color.dianeTextSecondary)
                     }
 
                     VStack(spacing: Spacing.sm) {
                         Text("\(Int(moodAfter))")
-                            .font(.system(size: 56, weight: .bold, design: .rounded))
+                            .font(.system(size: 48, weight: .bold, design: .rounded))
                             .foregroundStyle(moodColor(for: Int(moodAfter)))
-
                         Slider(value: $moodAfter, in: 1...10, step: 1)
                             .tint(moodColor(for: Int(moodAfter)))
                             .padding(.horizontal, Spacing.lg)
@@ -210,7 +208,7 @@ struct CloseSessionSheet: View {
                         if summary.isEmpty {
                             Text("Any final thoughts? (optional)")
                                 .font(.dianeBody)
-                                .foregroundStyle(Color.dianeTextSecondary)
+                                .foregroundStyle(Color.dianeTextPlaceholder)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 8)
                                 .allowsHitTesting(false)
@@ -219,14 +217,19 @@ struct CloseSessionSheet: View {
                             .font(.dianeBody)
                             .foregroundStyle(Color.dianeTextPrimary)
                             .scrollContentBackground(.hidden)
-                            .frame(minHeight: 80, maxHeight: 160)
+                            .frame(minHeight: 72, maxHeight: 140)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(Spacing.md)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: Radius.sm))
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.md)
+                            .fill(Color.dianeSurface)
+                            .overlay(RoundedRectangle(cornerRadius: Radius.md)
+                                .strokeBorder(Color.dianeBorder, lineWidth: 1))
+                    )
                     .padding(.horizontal, Spacing.lg)
 
-                    DianePrimaryButton("Save & Close", isLoading: sessionVM.isLoading) {
+                    Button {
                         Task {
                             await sessionVM.closeSession(
                                 id: sessionId,
@@ -236,7 +239,23 @@ struct CloseSessionSheet: View {
                             dismiss()
                             onDone()
                         }
+                    } label: {
+                        ZStack {
+                            if sessionVM.isLoading {
+                                ProgressView().tint(.white)
+                            } else {
+                                Text("Save & Close")
+                                    .font(.dianeLabel)
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, Spacing.sm)
+                        .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
+                        .shadow(color: Color.dianePrimary.opacity(0.28), radius: 8, y: 3)
                     }
+                    .buttonStyle(.plain)
+                    .disabled(sessionVM.isLoading)
                     .padding(.horizontal, Spacing.lg)
 
                     Spacer()

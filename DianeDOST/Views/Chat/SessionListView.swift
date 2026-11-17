@@ -64,17 +64,17 @@ struct SessionListView: View {
                     .padding(.top, Spacing.md)
                     .padding(.bottom, Spacing.sm)
 
-                    // ── Filter pills + Edit toggle ──────────────────────
-                    HStack(alignment: .center, spacing: 0) {
+                    // ── Filter pills row ───────────────────────────────
+                    HStack(alignment: .center, spacing: Spacing.sm) {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: Spacing.sm) {
                                 ForEach(filters, id: \.label) { filterPill($0) }
                             }
                             .padding(.horizontal, Spacing.lg)
-                            .padding(.vertical, Spacing.sm)
+                            .padding(.vertical, Spacing.xs)
                         }
 
-                        // Edit / Done button
+                        // Select / Done button
                         Button {
                             withAnimation(Motion.smooth) {
                                 isEditing.toggle()
@@ -84,10 +84,22 @@ struct SessionListView: View {
                             Text(isEditing ? "Done" : "Select")
                                 .font(.dianeLabel)
                                 .foregroundStyle(isEditing ? Color.dianeError : Color.dianeSecondary)
+                                .padding(.horizontal, Spacing.md)
+                                .padding(.vertical, Spacing.sm)
+                                .background(
+                                    Capsule()
+                                        .fill(isEditing ? Color.dianeError.opacity(0.08) : Color.dianeSurface)
+                                        .overlay(Capsule().strokeBorder(
+                                            isEditing ? Color.dianeError.opacity(0.35) : Color.dianeBorder,
+                                            lineWidth: 1
+                                        ))
+                                )
                         }
                         .buttonStyle(.plain)
-                        .padding(.horizontal, Spacing.md)
+                        .padding(.trailing, Spacing.lg)
+                        .animation(Motion.default, value: isEditing)
                     }
+                    .padding(.vertical, Spacing.xs)
 
                     // ── Select-all bar (edit mode only) ────────────────
                     if isEditing {

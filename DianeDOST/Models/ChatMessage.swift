@@ -5,12 +5,14 @@ struct ChatMessage: Identifiable {
     let content: String
     let role: MessageRole
     let timestamp: Date
+    var isStreaming: Bool
 
-    init(id: UUID = UUID(), content: String, role: MessageRole, timestamp: Date = Date()) {
+    init(id: UUID = UUID(), content: String, role: MessageRole, timestamp: Date = Date(), isStreaming: Bool = false) {
         self.id = id
         self.content = content
         self.role = role
         self.timestamp = timestamp
+        self.isStreaming = isStreaming
     }
 }
 

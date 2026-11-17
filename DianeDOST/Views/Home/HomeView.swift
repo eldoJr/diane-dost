@@ -1411,8 +1411,8 @@ struct NewSessionSheet: View {
                     // ── Progress bar ──────────────────────────────────
                     progressBar
                         .padding(.horizontal, Spacing.lg)
-                        .padding(.top, Spacing.md)
-                        .padding(.bottom, Spacing.xl)
+                        .padding(.top, Spacing.sm)
+                        .padding(.bottom, Spacing.md)
 
                     // ── Step content ──────────────────────────────────
                     ZStack {
@@ -1427,8 +1427,6 @@ struct NewSessionSheet: View {
 
                     // ── Navigation buttons ────────────────────────────
                     navButtons
-                        .padding(.horizontal, Spacing.lg)
-                        .padding(.bottom, Spacing.xl)
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -1480,75 +1478,70 @@ struct NewSessionSheet: View {
 
     // MARK: - Step 0 · Expert choice
     private var step0: some View {
-        VStack(spacing: Spacing.xl) {
+        VStack(spacing: Spacing.lg) {
             stepHeader(
                 icon: "person.badge.shield.checkmark.fill",
-                iconColor: Color(hex: "7B6CF0"),
+                iconColor: Color.dianePrimary,
                 title: "Choose Your Expert",
-                subtitle: "How would you like to be matched with a therapist?"
+                subtitle: "How would you like to be matched?"
             )
 
-            VStack(spacing: Spacing.md) {
-                expertCard(
-                    choice: .diane,
-                    icon: "sparkles",
-                    title: "Let DIANE Choose",
-                    subtitle: "Our AI matches you with the best-fit expert based on your needs and history",
-                    accentColor: Color(hex: "7B6CF0")
-                )
-                expertCard(
-                    choice: .manual,
-                    icon: "person.crop.circle.badge.checkmark",
-                    title: "Choose My Expert",
-                    subtitle: "Browse and select a licensed therapist or counselor yourself",
-                    accentColor: Color(hex: "3A7FC1")
-                )
+            // Primary option — full card
+            Button {
+                withAnimation(Motion.smooth) {
+                    expertChoice = .diane
+                    step = 1
+                }
+            } label: {
+                HStack(spacing: Spacing.md) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: Radius.sm)
+                            .fill(.white.opacity(0.20))
+                            .frame(width: 42, height: 42)
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Let DIANE Choose")
+                            .font(.dianeSubhead)
+                            .foregroundStyle(.white)
+                        Text("AI-matched to your needs")
+                            .font(.dianeBodySmall)
+                            .foregroundStyle(.white.opacity(0.75))
+                    }
+                    Spacer()
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.80))
+                }
+                .padding(Spacing.md)
+                .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.lg))
+                .shadow(color: Color.dianePrimary.opacity(0.35), radius: 12, y: 4)
             }
+            .buttonStyle(.plain)
             .padding(.horizontal, Spacing.lg)
+
+            // Secondary option — text link
+            Button {
+                withAnimation(Motion.smooth) {
+                    expertChoice = .manual
+                    step = 1
+                }
+            } label: {
+                HStack(spacing: Spacing.xs) {
+                    Text("Browse & choose my own expert")
+                        .font(.dianeBody)
+                        .foregroundStyle(Color.dianeTextSecondary)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.dianeTextPlaceholder)
+                }
+            }
+            .buttonStyle(.plain)
 
             Spacer()
         }
-    }
-
-    @ViewBuilder
-    private func expertCard(choice: ExpertChoice, icon: String, title: String, subtitle: String, accentColor: Color) -> some View {
-        let isSelected = expertChoice == choice
-        Button { withAnimation(Motion.smooth) { expertChoice = choice } } label: {
-            HStack(spacing: Spacing.md) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: Radius.md)
-                        .fill(isSelected ? accentColor : accentColor.opacity(0.10))
-                        .frame(width: 52, height: 52)
-                    Image(systemName: icon)
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(isSelected ? .white : accentColor)
-                }
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(title)
-                        .font(.dianeSubhead)
-                        .foregroundStyle(Color.dianeTextPrimary)
-                    Text(subtitle)
-                        .font(.dianeCaption)
-                        .foregroundStyle(Color.dianeTextSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22))
-                    .foregroundStyle(isSelected ? accentColor : Color.dianeBorder)
-            }
-            .padding(Spacing.md)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
-                    .fill(isSelected ? accentColor.opacity(0.06) : Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                        .strokeBorder(isSelected ? accentColor.opacity(0.5) : Color.dianeBorder,
-                                      lineWidth: isSelected ? 1.5 : 1))
-            )
-            .dianeElevation(Elevation.low)
-        }
-        .buttonStyle(.plain)
-        .animation(Motion.smooth, value: isSelected)
     }
 
     // MARK: - Step 1 · Category list
@@ -1586,39 +1579,41 @@ struct NewSessionSheet: View {
         } label: {
             HStack(spacing: Spacing.md) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: Radius.md)
+                    RoundedRectangle(cornerRadius: Radius.sm)
                         .fill(cat.color.opacity(0.12))
-                        .frame(width: 48, height: 48)
+                        .frame(width: 36, height: 36)
                     Image(systemName: cat.icon)
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(cat.color)
                 }
-                VStack(alignment: .leading, spacing: Spacing.xs) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(cat.name)
-                        .font(.dianeSubhead)
+                        .font(.dianeBody)
                         .foregroundStyle(Color.dianeTextPrimary)
+                        .lineLimit(1)
                     Text(cat.subtitle)
-                        .font(.dianeCaption)
+                        .font(.dianeBodySmall)
                         .foregroundStyle(Color.dianeTextSecondary)
+                        .lineLimit(1)
                 }
                 Spacer()
-                HStack(spacing: Spacing.xs) {
+                HStack(spacing: 4) {
                     Text("\(cat.topics.count)")
                         .font(.dianeCaption)
                         .foregroundStyle(cat.color)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(Color.dianeTextPlaceholder)
                 }
             }
-            .padding(Spacing.md)
+            .padding(.horizontal, Spacing.md)
+            .frame(height: 56)
             .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
+                RoundedRectangle(cornerRadius: Radius.md)
                     .fill(Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.md)
                         .strokeBorder(Color.dianeBorder, lineWidth: 1))
             )
-            .dianeElevation(Elevation.low)
         }
         .buttonStyle(.plain)
     }
@@ -1677,36 +1672,38 @@ struct NewSessionSheet: View {
         } label: {
             HStack(spacing: Spacing.md) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: Radius.sm)
+                    RoundedRectangle(cornerRadius: Radius.xs)
                         .fill(isSelected ? color : color.opacity(0.10))
-                        .frame(width: 40, height: 40)
+                        .frame(width: 36, height: 36)
                     Image(systemName: topic.icon)
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(isSelected ? .white : color)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(topic.title)
-                        .font(.dianeSubhead)
+                        .font(.dianeBody)
                         .foregroundStyle(Color.dianeTextPrimary)
+                        .lineLimit(1)
                     Text(topic.subtitle)
-                        .font(.dianeCaption)
+                        .font(.dianeBodySmall)
                         .foregroundStyle(Color.dianeTextSecondary)
+                        .lineLimit(1)
                 }
                 Spacer()
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22))
+                    .font(.system(size: 18))
                     .foregroundStyle(isSelected ? color : Color.dianeBorder)
                     .animation(Motion.smooth, value: isSelected)
             }
-            .padding(Spacing.md)
+            .padding(.horizontal, Spacing.md)
+            .frame(height: 56)
             .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
+                RoundedRectangle(cornerRadius: Radius.md)
                     .fill(isSelected ? color.opacity(0.06) : Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.md)
                         .strokeBorder(isSelected ? color.opacity(0.5) : Color.dianeBorder,
                                       lineWidth: isSelected ? 1.5 : 1))
             )
-            .dianeElevation(Elevation.low)
         }
         .buttonStyle(.plain)
         .animation(Motion.smooth, value: isSelected)
@@ -1714,7 +1711,7 @@ struct NewSessionSheet: View {
 
     // MARK: - Step 3 · Session mode
     private var step3: some View {
-        VStack(spacing: Spacing.xl) {
+        VStack(spacing: Spacing.md) {
             stepHeader(
                 icon: "rectangle.on.rectangle.angled",
                 iconColor: Color(hex: "C0396B"),
@@ -1722,7 +1719,7 @@ struct NewSessionSheet: View {
                 subtitle: "How would you like to connect with your therapist?"
             )
 
-            VStack(spacing: Spacing.md) {
+            VStack(spacing: Spacing.sm) {
                 modeCard(.chat,  icon: "bubble.left.and.bubble.right.fill", title: "Chat Session",
                          subtitle: "Text-based therapy at your own pace, anytime",
                          color: Color(hex: "7B6CF0"))
@@ -1747,33 +1744,35 @@ struct NewSessionSheet: View {
                 ZStack {
                     Circle()
                         .fill(isSelected ? color : color.opacity(0.10))
-                        .frame(width: 52, height: 52)
+                        .frame(width: 36, height: 36)
                     Image(systemName: icon)
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(isSelected ? .white : color)
                 }
-                VStack(alignment: .leading, spacing: Spacing.xs) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.dianeSubhead)
+                        .font(.dianeBody)
                         .foregroundStyle(Color.dianeTextPrimary)
+                        .lineLimit(1)
                     Text(subtitle)
-                        .font(.dianeCaption)
+                        .font(.dianeBodySmall)
                         .foregroundStyle(Color.dianeTextSecondary)
+                        .lineLimit(1)
                 }
                 Spacer()
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22))
+                    .font(.system(size: 18))
                     .foregroundStyle(isSelected ? color : Color.dianeBorder)
             }
-            .padding(Spacing.md)
+            .padding(.horizontal, Spacing.md)
+            .frame(height: 56)
             .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
+                RoundedRectangle(cornerRadius: Radius.md)
                     .fill(isSelected ? color.opacity(0.06) : Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.md)
                         .strokeBorder(isSelected ? color.opacity(0.5) : Color.dianeBorder,
                                       lineWidth: isSelected ? 1.5 : 1))
             )
-            .dianeElevation(Elevation.low)
         }
         .buttonStyle(.plain)
         .animation(Motion.smooth, value: isSelected)
@@ -1781,7 +1780,7 @@ struct NewSessionSheet: View {
 
     // MARK: - Step 4 · Date & time
     private var step4: some View {
-        VStack(spacing: Spacing.xl) {
+        VStack(spacing: Spacing.md) {
             stepHeader(
                 icon: "calendar.badge.clock",
                 iconColor: Color(hex: "C98A1A"),
@@ -1798,7 +1797,7 @@ struct NewSessionSheet: View {
                 )
                 .datePickerStyle(.graphical)
                 .tint(Color.dianePrimary)
-                .padding(.horizontal, Spacing.md)
+                .padding(.horizontal, Spacing.sm)
             }
             .background(
                 RoundedRectangle(cornerRadius: Radius.lg)
@@ -1819,27 +1818,26 @@ struct NewSessionSheet: View {
 
     // MARK: - Nav buttons
     private var navButtons: some View {
-        HStack(spacing: Spacing.md) {
+        HStack(spacing: Spacing.sm) {
             if step > 0 && step != 1 {
                 Button {
                     withAnimation(Motion.smooth) {
-                        // Back from subcategory goes to category list
                         step = step == 2 ? 1 : step - 1
                     }
                 } label: {
                     HStack(spacing: Spacing.xs) {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 11, weight: .semibold))
                         Text("Back")
                             .font(.dianeLabel)
                     }
                     .foregroundStyle(Color.dianeTextSecondary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, Spacing.md)
+                    .padding(.vertical, Spacing.sm)
                     .background(
-                        RoundedRectangle(cornerRadius: Radius.lg)
+                        RoundedRectangle(cornerRadius: Radius.md)
                             .fill(Color.dianeSurface)
-                            .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                            .overlay(RoundedRectangle(cornerRadius: Radius.md)
                                 .strokeBorder(Color.dianeBorder, lineWidth: 1))
                     )
                 }
@@ -1848,7 +1846,6 @@ struct NewSessionSheet: View {
             }
 
             if step < totalSteps - 1 {
-                // Step 1 (category list) has no Continue — tapping a card advances
                 if step != 1 {
                     let canContinue = !(step == 2 && selectedTopics.isEmpty)
                     Button {
@@ -1858,20 +1855,20 @@ struct NewSessionSheet: View {
                             Text("Continue")
                                 .font(.dianeLabel)
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.system(size: 11, weight: .semibold))
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, Spacing.md)
-                        .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.lg))
-                        .shadow(color: Color.dianePrimary.opacity(0.35), radius: 10, y: 4)
+                        .padding(.vertical, Spacing.sm)
+                        .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
+                        .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
                     }
                     .buttonStyle(.plain)
                     .disabled(!canContinue)
                     .opacity(canContinue ? 1 : 0.5)
                 }
             } else {
-                DianePrimaryButton("Begin Session", isLoading: vm.isLoading) {
+                Button {
                     Task {
                         let modeTitle: String
                         switch sessionMode {
@@ -1886,31 +1883,49 @@ struct NewSessionSheet: View {
                             dismiss()
                         }
                     }
+                } label: {
+                    ZStack {
+                        if vm.isLoading {
+                            ProgressView().tint(.white)
+                        } else {
+                            Text("Begin Session")
+                                .font(.dianeLabel)
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Spacing.sm)
+                    .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
+                    .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
                 }
+                .buttonStyle(.plain)
+                .disabled(vm.isLoading)
             }
         }
+        .padding(.horizontal, Spacing.lg)
+        .padding(.bottom, Spacing.lg)
         .animation(Motion.smooth, value: step)
     }
 
     // MARK: - Shared step header
     @ViewBuilder
     private func stepHeader(icon: String, iconColor: Color, title: String, subtitle: String) -> some View {
-        VStack(spacing: Spacing.md) {
+        VStack(spacing: Spacing.sm) {
             ZStack {
                 Circle()
                     .fill(iconColor.opacity(0.12))
-                    .frame(width: 72, height: 72)
+                    .frame(width: 48, height: 48)
                 Image(systemName: icon)
-                    .font(.system(size: 30, weight: .semibold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(iconColor)
             }
-            VStack(spacing: Spacing.xs) {
+            VStack(spacing: 3) {
                 Text(title)
-                    .font(.dianeHeadline)
+                    .font(.dianeSubhead)
                     .foregroundStyle(Color.dianeTextPrimary)
                     .multilineTextAlignment(.center)
                 Text(subtitle)
-                    .font(.dianeBody)
+                    .font(.dianeBodySmall)
                     .foregroundStyle(Color.dianeTextSecondary)
                     .multilineTextAlignment(.center)
             }
