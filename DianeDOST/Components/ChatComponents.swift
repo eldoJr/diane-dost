@@ -19,8 +19,128 @@ struct DianeAvatar: View {
 }
 
 // ─────────────────────────────────────────────
+// MARK: - Markdown renderer
+// Parses **bold**, *italic*, - bullets, paragraphs
+// ─────────────────────────────────────────────
+
+private enum MDBlock {
+    case paragraph(AttributedString)
+    case bullet(AttributedString)
+    case spacer
+}
+
+private func parseMarkdown(_ raw: String, baseColor: Color) -> [MDBlock] {
+    let lines = raw.components(separatedBy: "\n")
+    var blocks: [MDBlock] = []
+    var pendingParagraph: [String] = []
+
+    func flushParagraph() {
+        guard !pendingParagraph.isEmpty else { return }
+        let joined = pendingParagraph.joined(separator: " ")
+        pendingParagraph.removeAll()
+        blocks.append(.paragraph(styledString(joined, baseColor: baseColor)))
+    }
+
+    for line in lines {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty {
+            flushParagraph()
+            if blocks.last.map({ if case .spacer = $0 { return true }; return false }) != true {
+                blocks.append(.spacer)
+            }
+        } else if trimmed.hasPrefix("- ") || trimmed.hasPrefix("• ") {
+            flushParagraph()
+            let content = String(trimmed.dropFirst(2))
+            blocks.append(.bullet(styledString(content, baseColor: baseColor)))
+        } else if trimmed.hasPrefix("* ") {
+            flushParagraph()
+            let content = String(trimmed.dropFirst(2))
+            blocks.append(.bullet(styledString(content, baseColor: baseColor)))
+        } else {
+            pendingParagraph.append(trimmed)
+        }
+    }
+    flushParagraph()
+    // trim leading/trailing spacers
+    return blocks.drop(while: { if case .spacer = $0 { return true }; return false })
+                 .reversed()
+                 .drop(while: { if case .spacer = $0 { return true }; return false })
+                 .reversed()
+}
+
+private func styledString(_ raw: String, baseColor: Color) -> AttributedString {
+    var result = AttributedString()
+    var remaining = raw[raw.startIndex...]
+
+    while !remaining.isEmpty {
+        // bold: **text**
+        if let boldStart = remaining.range(of: "**"),
+           let boldEnd = remaining[boldStart.upperBound...].range(of: "**") {
+            // text before
+            let before = String(remaining[remaining.startIndex..<boldStart.lowerBound])
+            if !before.isEmpty { result += AttributedString(before) }
+            // bold segment
+            let boldContent = String(remaining[boldStart.upperBound..<boldEnd.lowerBound])
+            var boldAttr = AttributedString(boldContent)
+            boldAttr.font = .system(size: 15, weight: .semibold)
+            result += boldAttr
+            remaining = remaining[boldEnd.upperBound...]
+        }
+        // italic: *text* (single)
+        else if let iStart = remaining.range(of: "*"),
+                let iEnd = remaining[iStart.upperBound...].range(of: "*") {
+            let before = String(remaining[remaining.startIndex..<iStart.lowerBound])
+            if !before.isEmpty { result += AttributedString(before) }
+            let iContent = String(remaining[iStart.upperBound..<iEnd.lowerBound])
+            var iAttr = AttributedString(iContent)
+            iAttr.font = .system(size: 15, weight: .regular).italic()
+            result += iAttr
+            remaining = remaining[iEnd.upperBound...]
+        } else {
+            result += AttributedString(String(remaining))
+            break
+        }
+    }
+    return result
+}
+
+struct MarkdownMessage: View {
+    let raw: String
+    let baseColor: Color
+
+    private var blocks: [MDBlock] { parseMarkdown(raw, baseColor: baseColor) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                switch block {
+                case .paragraph(let attr):
+                    Text(attr)
+                        .font(.dianeBody)
+                        .foregroundStyle(baseColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                case .bullet(let attr):
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("•")
+                            .font(.dianeBody)
+                            .foregroundStyle(Color.dianePrimary)
+                        Text(attr)
+                            .font(.dianeBody)
+                            .foregroundStyle(baseColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                case .spacer:
+                    Spacer().frame(height: 4)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// ─────────────────────────────────────────────
 // MARK: - StreamingText
-// Character-by-character reveal, cursor via TimelineView
+// Streams raw chars, switches to MarkdownMessage when done
 // ─────────────────────────────────────────────
 struct StreamingText: View {
     let full: String
@@ -31,11 +151,18 @@ struct StreamingText: View {
     @State private var done = false
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { tl in
-            let showCursor = !done && Int(tl.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
-            (Text(displayed) + Text(showCursor ? "▌" : "").foregroundStyle(Color.dianePrimary.opacity(0.85)))
-                .font(.dianeBody)
-                .foregroundStyle(color)
+        Group {
+            if done {
+                MarkdownMessage(raw: full, baseColor: color)
+            } else {
+                TimelineView(.periodic(from: .now, by: 0.5)) { tl in
+                    let showCursor = Int(tl.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
+                    (Text(displayed) + Text(showCursor ? "▌" : "").foregroundStyle(Color.dianePrimary.opacity(0.85)))
+                        .font(.dianeBody)
+                        .foregroundStyle(color)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
         }
         .onAppear {
             Task {
@@ -92,10 +219,13 @@ struct ChatBubble: View {
                         color: Color.dianeTextPrimary,
                         onDone: onStreamDone
                     )
+                } else if !isUser {
+                    MarkdownMessage(raw: message.content, baseColor: Color.dianeTextPrimary)
                 } else {
                     Text(message.content)
                         .font(.dianeBody)
-                        .foregroundStyle(isUser ? Color.white : Color.dianeTextPrimary)
+                        .foregroundStyle(Color.white)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.horizontal, Spacing.md)
