@@ -138,7 +138,9 @@ final class APIClient {
     private func handleStatusCode(_ code: Int, data: Data) throws {
         switch code {
         case 200...299: return
-        case 401: throw APIError.unauthorized
+        case 401:
+            NotificationCenter.default.post(name: .dianeUnauthorized, object: nil)
+            throw APIError.unauthorized
         case 404: throw APIError.notFound
         case 409:
             let msg = (try? decoder.decode(APIErrorResponse.self, from: data))?.error ?? "Conflict."
@@ -154,3 +156,7 @@ final class APIClient {
 private struct APIErrorResponse: Decodable { let error: String }
 struct EmptyResponse: Decodable {}
 private struct HealthResponse: Decodable { let status: String }
+
+extension Notification.Name {
+    static let dianeUnauthorized = Notification.Name("dianeUnauthorized")
+}

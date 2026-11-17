@@ -1,10 +1,17 @@
 import Foundation
 import Combine
 
+// Shape returned by GET /therapy/chat/:sessionId/history
+private struct HistoryMessage: Decodable {
+    let role: String
+    let content: String
+}
+
 @MainActor
 final class ChatViewModel: ObservableObject {
     @Published var messages: [ChatMessage] = []
     @Published var isTyping = false
+    @Published var isLoadingHistory = false
     @Published var errorMessage: String?
     @Published var sessionEnded = false
 
@@ -13,11 +20,31 @@ final class ChatViewModel: ObservableObject {
 
     init(session: Session) {
         self.session = session
+        Task { await loadHistory() }
+    }
+
+    func loadHistory() async {
+        isLoadingHistory = true
+        defer { isLoadingHistory = false }
+        do {
+            let history: [HistoryMessage] = try await api.request(.chatHistory(sessionId: session.id))
+            messages = history.map {
+                ChatMessage(
+                    content: $0.content,
+                    role: $0.role == "user" ? .user : .assistant,
+                    isStreaming: false
+                )
+            }
+        } catch {
+            // Non-fatal — start with empty chat if history fails
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
     }
 
     func refresh() {
         messages.removeAll()
         errorMessage = nil
+        Task { await loadHistory() }
     }
 
     func send(content: String) async {

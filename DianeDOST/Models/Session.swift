@@ -47,6 +47,4 @@ struct CloseSessionRequest: Codable {
     }
 }
 
-struct SessionsResponse: Codable {
-    let sessions: [Session]
-}
+

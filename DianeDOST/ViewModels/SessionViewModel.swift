@@ -36,6 +36,15 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
+    func deleteSession(id: String) async {
+        do {
+            try await api.requestVoid(.deleteSession(id: id))
+            sessions.removeAll { $0.id == id }
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
     func closeSession(id: String, moodAfter: Int?, summary: String?) async {
         do {
             let updated: Session = try await api.request(

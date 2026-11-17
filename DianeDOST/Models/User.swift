@@ -8,7 +8,13 @@ struct User: Codable, Identifiable {
 
 struct AuthResponse: Codable {
     let token: String
+    let expiresAt: String
     let user: User
+
+    enum CodingKeys: String, CodingKey {
+        case token, user
+        case expiresAt = "expiresAt"
+    }
 }
 
 struct RegisterRequest: Codable {

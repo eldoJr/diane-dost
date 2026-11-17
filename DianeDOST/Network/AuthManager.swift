@@ -8,19 +8,28 @@ final class AuthManager: ObservableObject {
     @Published private(set) var currentUser: User?
     @Published private(set) var isAuthenticated: Bool = false
 
-    private let tokenKey = "diane.jwt.token"
-    private let userKey = "diane.current.user"
+    private let tokenKey     = "diane.jwt.token"
+    private let userKey      = "diane.current.user"
+    private let expiresAtKey = "diane.jwt.expiresAt"
+
+    private var cancellable: AnyCancellable?
 
     private init() {
         loadSession()
+        // Global 401 handler — any API call that gets unauthorized triggers logout
+        cancellable = NotificationCenter.default
+            .publisher(for: .dianeUnauthorized)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.logout() }
     }
 
     // MARK: - Public
 
-    func save(token: String, user: User) {
+    func save(token: String, expiresAt: String, user: User) {
         saveToKeychain(key: tokenKey, value: token)
+        saveToKeychain(key: expiresAtKey, value: expiresAt)
         if let data = try? JSONEncoder().encode(user) {
-            UserDefaults.standard.set(data, forKey: userKey)
+            saveDataToKeychain(key: userKey, data: data)
         }
         DispatchQueue.main.async {
             self.currentUser = user
@@ -34,7 +43,8 @@ final class AuthManager: ObservableObject {
 
     func logout() {
         deleteFromKeychain(key: tokenKey)
-        UserDefaults.standard.removeObject(forKey: userKey)
+        deleteFromKeychain(key: expiresAtKey)
+        deleteFromKeychain(key: userKey)
         DispatchQueue.main.async {
             self.currentUser = nil
             self.isAuthenticated = false
@@ -44,40 +54,65 @@ final class AuthManager: ObservableObject {
     // MARK: - Private
 
     private func loadSession() {
-        guard token() != nil,
-              let data = UserDefaults.standard.data(forKey: userKey),
+        guard let token = readFromKeychain(key: tokenKey), !token.isEmpty else { return }
+
+        // Check expiry before trusting the stored session
+        if let expiresAtStr = readFromKeychain(key: expiresAtKey) {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            let formatterNoMS = ISO8601DateFormatter()
+            formatterNoMS.formatOptions = [.withInternetDateTime]
+            let expiry = formatter.date(from: expiresAtStr) ?? formatterNoMS.date(from: expiresAtStr)
+            if let expiry, expiry <= Date() {
+                logout()
+                return
+            }
+        }
+
+        guard let data = readDataFromKeychain(key: userKey),
               let user = try? JSONDecoder().decode(User.self, from: data) else { return }
         currentUser = user
         isAuthenticated = true
     }
 
+    // MARK: - Keychain helpers (String)
+
     private func saveToKeychain(key: String, value: String) {
-        let data = Data(value.utf8)
+        saveDataToKeychain(key: key, data: Data(value.utf8))
+    }
+
+    private func readFromKeychain(key: String) -> String? {
+        guard let data = readDataFromKeychain(key: key) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    // MARK: - Keychain helpers (Data)
+
+    private func saveDataToKeychain(key: String, data: Data) {
         let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
+            kSecClass:       kSecClassGenericPassword,
             kSecAttrAccount: key,
-            kSecValueData: data
+            kSecValueData:   data
         ]
         SecItemDelete(query as CFDictionary)
         SecItemAdd(query as CFDictionary, nil)
     }
 
-    private func readFromKeychain(key: String) -> String? {
+    private func readDataFromKeychain(key: String) -> Data? {
         let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrAccount: key,
-            kSecReturnData: true,
-            kSecMatchLimit: kSecMatchLimitOne
+            kSecClass:            kSecClassGenericPassword,
+            kSecAttrAccount:      key,
+            kSecReturnData:       true,
+            kSecMatchLimit:       kSecMatchLimitOne
         ]
         var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
+        return result as? Data
     }
 
     private func deleteFromKeychain(key: String) {
         let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
+            kSecClass:       kSecClassGenericPassword,
             kSecAttrAccount: key
         ]
         SecItemDelete(query as CFDictionary)

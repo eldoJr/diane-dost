@@ -18,7 +18,7 @@ final class AuthViewModel: ObservableObject {
                 .login,
                 body: LoginRequest(email: email, password: password)
             )
-            auth.save(token: response.token, user: response.user)
+            auth.save(token: response.token, expiresAt: response.expiresAt, user: response.user)
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
@@ -34,7 +34,7 @@ final class AuthViewModel: ObservableObject {
                 .register,
                 body: RegisterRequest(email: email, password: password, name: name, timezone: tz)
             )
-            auth.save(token: response.token, user: response.user)
+            auth.save(token: response.token, expiresAt: response.expiresAt, user: response.user)
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
