@@ -1252,7 +1252,7 @@ private struct TopicItem: Identifiable, Hashable {
 
 private let topicCategories: [TopicCategory] = [
     .init(
-        name: "Anxiety & Stress", icon: "brain.head.profile", color: Color(hex: "7B6CF0"),
+        name: "Anxiety, Stress & Burnout", icon: "brain.head.profile", color: Color(hex: "7B6CF0"),
         subtitle: "Manage worry, panic, and daily pressure",
         topics: [
             .init(title: "Generalized Anxiety",      subtitle: "Persistent worry and overthinking",          icon: "waveform.path.ecg"),
@@ -1261,10 +1261,11 @@ private let topicCategories: [TopicCategory] = [
             .init(title: "Social Anxiety",            subtitle: "Fear of judgment in social situations",      icon: "person.3.fill"),
             .init(title: "Performance Anxiety",       subtitle: "Pressure around exams, work, or sports",     icon: "chart.line.uptrend.xyaxis"),
             .init(title: "Health Anxiety",            subtitle: "Excessive worry about illness",              icon: "cross.case.fill"),
+            .init(title: "Chronic Stress",            subtitle: "Long-term tension affecting daily life",     icon: "clock.badge.exclamationmark"),
         ]
     ),
     .init(
-        name: "Mood & Depression", icon: "cloud.drizzle.fill", color: Color(hex: "3A7FC1"),
+        name: "Mood, Depression & Low Motivation", icon: "cloud.drizzle.fill", color: Color(hex: "3A7FC1"),
         subtitle: "Navigate low mood, sadness, and motivation",
         topics: [
             .init(title: "Depression",                subtitle: "Persistent sadness and hopelessness",        icon: "moon.zzz.fill"),
@@ -1273,10 +1274,11 @@ private let topicCategories: [TopicCategory] = [
             .init(title: "Seasonal Mood Changes",     subtitle: "Mood shifts tied to seasons or weather",     icon: "cloud.sun.fill"),
             .init(title: "Postpartum Mood",           subtitle: "Emotional changes after childbirth",         icon: "figure.and.child.holdinghands"),
             .init(title: "Bipolar Mood Patterns",     subtitle: "Managing highs and lows",                    icon: "arrow.up.arrow.down"),
+            .init(title: "Anhedonia",                 subtitle: "Loss of pleasure in things you once enjoyed", icon: "heart.slash.fill"),
         ]
     ),
     .init(
-        name: "Relationships", icon: "person.2.fill", color: Color(hex: "C0396B"),
+        name: "Relationships & Social Dynamics", icon: "person.2.fill", color: Color(hex: "C0396B"),
         subtitle: "Build healthier connections with others",
         topics: [
             .init(title: "Romantic Relationships",    subtitle: "Intimacy, trust, and communication",         icon: "heart.fill"),
@@ -1286,10 +1288,11 @@ private let topicCategories: [TopicCategory] = [
             .init(title: "Loneliness & Isolation",    subtitle: "Feeling disconnected from others",           icon: "person.fill.xmark"),
             .init(title: "Communication Skills",      subtitle: "Expressing yourself clearly and kindly",      icon: "bubble.left.and.bubble.right.fill"),
             .init(title: "Codependency",              subtitle: "Unhealthy reliance on others",               icon: "link"),
+            .init(title: "Conflict Resolution",       subtitle: "Handling disagreements constructively",       icon: "arrow.triangle.2.circlepath"),
         ]
     ),
     .init(
-        name: "Self-Discovery", icon: "sparkles", color: Color(hex: "9B59B6"),
+        name: "Self-Esteem, Identity & Self-Discovery", icon: "sparkles", color: Color(hex: "9B59B6"),
         subtitle: "Understand who you are and who you want to be",
         topics: [
             .init(title: "Self-Esteem",               subtitle: "Building confidence and self-worth",         icon: "star.fill"),
@@ -1298,60 +1301,88 @@ private let topicCategories: [TopicCategory] = [
             .init(title: "Personal Growth",           subtitle: "Becoming the best version of yourself",      icon: "arrow.up.forward.circle.fill"),
             .init(title: "Perfectionism",             subtitle: "Letting go of unrealistic standards",        icon: "checkmark.seal.fill"),
             .init(title: "Inner Critic",              subtitle: "Quieting harsh self-judgment",               icon: "speaker.slash.fill"),
+            .init(title: "Body Image",                subtitle: "Developing a healthier relationship with your body", icon: "figure.stand"),
         ]
     ),
     .init(
-        name: "Life & Career", icon: "briefcase.fill", color: Color(hex: "C98A1A"),
-        subtitle: "Navigate work, decisions, and major changes",
+        name: "Career, Academics & Decision-Making", icon: "briefcase.fill", color: Color(hex: "C98A1A"),
+        subtitle: "Navigate work, studies, and big life choices",
         topics: [
             .init(title: "Career Stress",             subtitle: "Pressure, burnout, or job dissatisfaction",  icon: "building.2.fill"),
             .init(title: "Academic Pressure",         subtitle: "Exams, grades, and student life stress",     icon: "graduationcap.fill"),
             .init(title: "Decision-Making",           subtitle: "Clarity on big life choices",                icon: "arrow.triangle.branch"),
-            .init(title: "Grief & Loss",              subtitle: "Processing death, breakups, or endings",     icon: "leaf.fill"),
-            .init(title: "Life Transitions",          subtitle: "Moving, divorce, retirement, new roles",     icon: "arrow.2.squarepath"),
-            .init(title: "Financial Stress",          subtitle: "Anxiety around money and security",          icon: "dollarsign.circle.fill"),
             .init(title: "Work-Life Balance",         subtitle: "Reclaiming time and energy",                 icon: "scale.3d"),
+            .init(title: "Financial Stress",          subtitle: "Anxiety around money and security",          icon: "dollarsign.circle.fill"),
+            .init(title: "Imposter Syndrome",         subtitle: "Overcoming self-doubt at work or school",    icon: "person.fill.questionmark"),
+            .init(title: "Procrastination",           subtitle: "Breaking the cycle of avoidance",            icon: "clock.badge.xmark"),
         ]
     ),
     .init(
-        name: "Emotional Wellness", icon: "heart.text.square.fill", color: Color(hex: "E5534B"),
-        subtitle: "Regulate emotions and build resilience",
+        name: "Grief, Loss & Life Transitions", icon: "leaf.fill", color: Color(hex: "3DAD78"),
+        subtitle: "Heal through endings, change, and new beginnings",
+        topics: [
+            .init(title: "Grief & Bereavement",       subtitle: "Processing the loss of a loved one",         icon: "cloud.rain.fill"),
+            .init(title: "Relationship Breakups",     subtitle: "Healing after separation or divorce",        icon: "heart.slash"),
+            .init(title: "Major Life Changes",        subtitle: "Moving, retirement, or role transitions",    icon: "arrow.2.squarepath"),
+            .init(title: "Loss of Identity",          subtitle: "Rediscovering yourself after a big change",  icon: "person.crop.circle.badge.minus"),
+            .init(title: "Empty Nest",                subtitle: "Adjusting when children leave home",         icon: "house.and.flag.fill"),
+            .init(title: "Job Loss",                  subtitle: "Coping with unemployment or redundancy",     icon: "briefcase.fill"),
+            .init(title: "Anticipatory Grief",        subtitle: "Grieving before a loss occurs",              icon: "hourglass"),
+        ]
+    ),
+    .init(
+        name: "Emotional Regulation & Impulse Control", icon: "heart.text.square.fill", color: Color(hex: "E5534B"),
+        subtitle: "Manage intense emotions and reactive patterns",
         topics: [
             .init(title: "Emotional Regulation",      subtitle: "Managing intense or overwhelming feelings",  icon: "dial.medium.fill"),
             .init(title: "Anger Management",          subtitle: "Understanding and channeling anger",         icon: "flame"),
             .init(title: "Impulse Control",           subtitle: "Pausing before reacting",                    icon: "hand.raised.fill"),
             .init(title: "Trauma & PTSD",             subtitle: "Healing from past painful experiences",      icon: "bandage.fill"),
-            .init(title: "Grief Processing",          subtitle: "Working through loss at your own pace",      icon: "cloud.rain.fill"),
             .init(title: "Emotional Intelligence",    subtitle: "Reading and responding to emotions wisely",  icon: "brain"),
+            .init(title: "Shame & Guilt",             subtitle: "Working through self-blame and regret",      icon: "eye.slash.fill"),
+            .init(title: "Emotional Avoidance",       subtitle: "Facing feelings instead of suppressing them", icon: "arrow.uturn.backward.circle"),
         ]
     ),
     .init(
-        name: "Self-Improvement", icon: "bolt.heart.fill", color: Color(hex: "3DAD78"),
-        subtitle: "Build habits and routines for daily wellness",
+        name: "Habits, Sleep & Daily Mental Wellness", icon: "bolt.heart.fill", color: Color(hex: "F0A429"),
+        subtitle: "Build routines that support your mind and body",
         topics: [
             .init(title: "Sleep & Rest",              subtitle: "Improving sleep quality and routines",       icon: "moon.fill"),
             .init(title: "Mindfulness",               subtitle: "Staying present and grounded",               icon: "leaf"),
             .init(title: "Habit Building",            subtitle: "Creating and sticking to healthy habits",    icon: "checkmark.circle.fill"),
             .init(title: "Morning Routines",          subtitle: "Starting your day with intention",           icon: "sunrise.fill"),
-            .init(title: "Productivity",              subtitle: "Focus, time management, and flow",           icon: "timer"),
+            .init(title: "Productivity & Focus",      subtitle: "Time management and deep work",              icon: "timer"),
             .init(title: "Journaling",                subtitle: "Reflective writing for self-awareness",      icon: "pencil.and.list.clipboard"),
             .init(title: "Gratitude Practice",        subtitle: "Shifting focus to what's going well",        icon: "hands.sparkles.fill"),
             .init(title: "Digital Detox",             subtitle: "Reducing screen time and tech stress",       icon: "iphone.slash"),
             .init(title: "Physical Wellness",         subtitle: "Movement, nutrition, and body care",         icon: "figure.run"),
             .init(title: "Goal Setting",              subtitle: "Defining and pursuing meaningful goals",     icon: "target"),
-            .init(title: "Time Management",           subtitle: "Prioritising what truly matters",            icon: "clock.fill"),
         ]
     ),
     .init(
-        name: "Inclusive Care", icon: "rainbow", color: Color(hex: "FF6B9D"),
-        subtitle: "Affirming support for every identity",
+        name: "LGBTQIA+ Affirming Care & Identity", icon: "heart.fill", color: Color(hex: "FF6B9D"),
+        subtitle: "Safe, inclusive support for every identity",
         topics: [
-            .init(title: "LGBTQIA+ Affirming Care",   subtitle: "Safe, inclusive therapeutic support",        icon: "heart.fill"),
+            .init(title: "LGBTQIA+ Affirming Therapy", subtitle: "Culturally safe and inclusive support",     icon: "person.2.wave.2.fill"),
             .init(title: "Gender Identity",           subtitle: "Exploring and affirming your gender",        icon: "person.fill.questionmark"),
             .init(title: "Coming Out Support",        subtitle: "Navigating disclosure to family & friends",  icon: "door.left.hand.open"),
-            .init(title: "Sexual Wellness",           subtitle: "Healthy attitudes toward intimacy",          icon: "heart.circle.fill"),
             .init(title: "Minority Stress",           subtitle: "Coping with discrimination and stigma",      icon: "shield.lefthalf.filled"),
-            .init(title: "Cultural Identity",         subtitle: "Navigating heritage, race, and belonging",   icon: "globe.americas.fill"),
+            .init(title: "Cultural & Racial Identity", subtitle: "Navigating heritage, race, and belonging",  icon: "globe.americas.fill"),
+            .init(title: "Family Acceptance",         subtitle: "Navigating rejection or conditional love",   icon: "house.fill"),
+            .init(title: "Queer Relationships",       subtitle: "Dynamics unique to LGBTQIA+ partnerships",   icon: "heart.circle.fill"),
+        ]
+    ),
+    .init(
+        name: "Sexual Wellness & Intimacy", icon: "heart.circle.fill", color: Color(hex: "C0396B"),
+        subtitle: "Explore healthy intimacy and sexual wellbeing",
+        topics: [
+            .init(title: "Sexual Wellness",           subtitle: "Healthy attitudes toward intimacy",          icon: "heart.circle.fill"),
+            .init(title: "Intimacy & Connection",     subtitle: "Building deeper emotional and physical bonds", icon: "person.2.fill"),
+            .init(title: "Sexual Anxiety",            subtitle: "Worry or fear around sexual experiences",    icon: "waveform.path.ecg"),
+            .init(title: "Body Image & Sexuality",    subtitle: "Feeling comfortable in your own skin",       icon: "figure.stand"),
+            .init(title: "Desire & Libido",           subtitle: "Understanding changes in sexual drive",      icon: "flame.fill"),
+            .init(title: "Relationship Intimacy",     subtitle: "Reconnecting with a partner emotionally",    icon: "heart.fill"),
+            .init(title: "Past Sexual Trauma",        subtitle: "Healing safely with professional support",   icon: "bandage.fill"),
         ]
     ),
 ]
