@@ -285,7 +285,7 @@ struct UpcomingCarousel: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 260)
+                .frame(height: 230)
             } else {
                 TabView(selection: $currentIndex) {
                     ForEach(Array(sessions.enumerated()), id: \.element.id) { idx, session in
@@ -295,7 +295,7 @@ struct UpcomingCarousel: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 260)
+                .frame(height: 230)
                 .animation(Motion.smooth, value: currentIndex)
 
                 if sessions.count > 1 {
@@ -337,32 +337,51 @@ struct UpcomingSessionCard: View {
     var body: some View {
         VStack(spacing: 0) {
 
-            // ── Header row ────────────────────────────────────────────
-            HStack(alignment: .top) {
-                // Month badge
-                VStack(spacing: 2) {
+            // ── Header ────────────────────────────────────────────────
+            HStack(alignment: .center, spacing: Spacing.md) {
+                // Date badge
+                VStack(spacing: 1) {
                     Text(monthString)
-                        .font(.dianeCaption)
-                        .foregroundStyle(.white)
-                        .tracking(1)
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .tracking(1.2)
                     Text(dayString)
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .font(.system(size: 24, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                 }
-                .frame(width: 48, height: 48)
+                .frame(width: 52, height: 52)
                 .background(LinearGradient.dianePrimary,
-                            in: RoundedRectangle(cornerRadius: Radius.sm))
+                            in: RoundedRectangle(cornerRadius: Radius.md))
+                .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(session.title ?? "DIANE AI Session")
+                        .font(.dianeSubhead)
+                        .foregroundStyle(Color.dianeTextPrimary)
+                        .lineLimit(1)
+                    HStack(spacing: Spacing.xs) {
+                        Image(systemName: "clock")
+                            .font(.system(size: 10, weight: .medium))
+                        Text("\(weekdayString) · \(timeString)")
+                            .font(.dianeCaption)
+                    }
+                    .foregroundStyle(Color.dianeTextSecondary)
+                }
 
                 Spacer()
 
-                // Type badge
-                Text("Upcoming Chat Appointment")
-                    .font(.dianeCaption)
-                    .foregroundStyle(Color.dianeSecondary)
-                    .padding(.horizontal, Spacing.sm)
-                    .padding(.vertical, Spacing.xs)
-                    .background(Color.dianeSecondary.opacity(0.12),
-                                in: Capsule())
+                // Status pill
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(Color.dianeSuccess)
+                        .frame(width: 6, height: 6)
+                    Text("Upcoming")
+                        .font(.dianeCaption)
+                        .foregroundStyle(Color.dianeSuccess)
+                }
+                .padding(.horizontal, Spacing.sm)
+                .padding(.vertical, 5)
+                .background(Color.dianeSuccess.opacity(0.10), in: Capsule())
             }
             .padding(.horizontal, Spacing.lg)
             .padding(.top, Spacing.lg)
@@ -370,122 +389,70 @@ struct UpcomingSessionCard: View {
 
             // ── Divider ───────────────────────────────────────────────
             Rectangle()
-                .fill(Color.dianeBorder)
+                .fill(Color.dianeBorderSubtle)
                 .frame(height: 1)
                 .padding(.horizontal, Spacing.lg)
 
-            // ── Session info ──────────────────────────────────────────
+            // ── Therapist row ─────────────────────────────────────────
             HStack(spacing: Spacing.md) {
-                // Logo avatar
                 Image("logo-w")
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 48, height: 48)
+                    .frame(width: 40, height: 40)
                     .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(Color.dianeBorder, lineWidth: 1))
 
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(session.title ?? "DIANE AI")
-                        .font(.dianeSubhead)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("DIANE AI")
+                        .font(.dianeLabel)
                         .foregroundStyle(Color.dianeTextPrimary)
-                    Text("DIANE AI · Therapy Session")
+                    Text("AI Therapy Session")
                         .font(.dianeCaption)
                         .foregroundStyle(Color.dianeTextSecondary)
-                    HStack(spacing: Spacing.xs) {
-                        Image(systemName: "calendar")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.dianeTextPlaceholder)
-                        Text("\(weekdayString), \(timeString)")
-                            .font(.dianeCaption)
-                            .foregroundStyle(Color.dianeTextPlaceholder)
-                    }
                 }
 
                 Spacer()
-            }
-            .padding(.horizontal, Spacing.lg)
-            .padding(.vertical, Spacing.md)
 
-            // ── Primary action buttons ────────────────────────────────
-            HStack(spacing: Spacing.sm) {
-                // Join
+                // Join button — primary CTA
                 Button(action: onJoin) {
-                    Label("Join", systemImage: "video.fill")
-                        .font(.dianeLabel)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Spacing.sm)
-                        .background(LinearGradient.dianePrimary,
-                                    in: RoundedRectangle(cornerRadius: Radius.sm))
-                }
-                .buttonStyle(.plain)
-
-                // Reschedule
-                Button {} label: {
-                    Label("Reschedule", systemImage: "clock.arrow.2.circlepath")
-                        .font(.dianeLabel)
-                        .foregroundStyle(Color.dianeSecondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Spacing.sm)
-                        .background(
-                            RoundedRectangle(cornerRadius: Radius.sm)
-                                .strokeBorder(Color.dianeBorder, lineWidth: 1)
-                        )
-                }
-                .buttonStyle(.plain)
-
-                // Message
-                Button {} label: {
-                    Label("Message", systemImage: "bubble.left.fill")
-                        .font(.dianeLabel)
-                        .foregroundStyle(Color.dianeSecondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Spacing.sm)
-                        .background(
-                            RoundedRectangle(cornerRadius: Radius.sm)
-                                .strokeBorder(Color.dianeBorder, lineWidth: 1)
-                        )
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, Spacing.lg)
-
-            // ── Divider ───────────────────────────────────────────────
-            Rectangle()
-                .fill(Color.dianeBorder)
-                .frame(height: 1)
-                .padding(.horizontal, Spacing.lg)
-                .padding(.top, Spacing.md)
-
-            // ── Footer actions ────────────────────────────────────────
-            HStack {
-                // Add attachment
-                Button {} label: {
                     HStack(spacing: Spacing.xs) {
-                        Image(systemName: "paperclip")
-                            .font(.system(size: 13, weight: .medium))
-                        Text("Add Attachment")
-                            .font(.dianeCaption)
+                        Image(systemName: "video.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("Join")
+                            .font(.dianeLabel)
                     }
-                    .foregroundStyle(Color.dianeTextSecondary)
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
-
-                // Cancel appointment
-                Button { showCancelConfirm = true } label: {
-                    HStack(spacing: Spacing.xs) {
-                        Text("Cancel Appointment")
-                            .font(.dianeCaption)
-                        Image(systemName: "minus.circle.fill")
-                            .font(.system(size: 13))
-                    }
-                    .foregroundStyle(Color.dianeError)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.vertical, Spacing.sm)
+                    .background(LinearGradient.dianePrimary,
+                                in: RoundedRectangle(cornerRadius: Radius.sm))
+                    .shadow(color: Color.dianePrimary.opacity(0.30), radius: 6, y: 2)
                 }
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, Spacing.lg)
             .padding(.vertical, Spacing.md)
+
+            // ── Secondary actions ─────────────────────────────────────
+            HStack(spacing: Spacing.sm) {
+                secondaryButton(label: "Reschedule", icon: "clock.arrow.2.circlepath")
+                secondaryButton(label: "Message", icon: "bubble.left.fill")
+
+                Spacer()
+
+                Button { showCancelConfirm = true } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "xmark.circle")
+                            .font(.system(size: 11, weight: .medium))
+                        Text("Cancel")
+                            .font(.dianeCaption)
+                    }
+                    .foregroundStyle(Color.dianeError.opacity(0.80))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, Spacing.lg)
+            .padding(.bottom, Spacing.lg)
         }
         .background(
             RoundedRectangle(cornerRadius: Radius.lg)
@@ -502,6 +469,28 @@ struct UpcomingSessionCard: View {
             Button("Cancel Appointment", role: .destructive) {}
             Button("Keep It", role: .cancel) {}
         }
+    }
+
+    @ViewBuilder
+    private func secondaryButton(label: String, icon: String) -> some View {
+        Button {} label: {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .medium))
+                Text(label)
+                    .font(.dianeCaption)
+            }
+            .foregroundStyle(Color.dianeTextSecondary)
+            .padding(.horizontal, Spacing.sm)
+            .padding(.vertical, Spacing.xs)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.sm)
+                    .fill(Color.dianeSurface)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.sm)
+                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
+            )
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -753,39 +742,60 @@ struct ActionCard: View {
 
 struct MoodCheckInSection: View {
     @State private var selected: String? = nil
+    @State private var showLogSheet = false
+    @StateObject private var moodVM = MoodViewModel()
 
-    private let moods: [(emoji: String, label: String, color: Color)] = [
-        ("😄", "Great",   Color(hex: "3DAD78")),
-        ("🙂", "Good",    Color(hex: "7B6CF0")),
-        ("😐", "Okay",    Color(hex: "3A7FC1")),
-        ("😔", "Low",     Color(hex: "C98A1A")),
-        ("😢", "Sad",     Color(hex: "E5534B")),
-        ("😤", "Stressed",Color(hex: "9B59B6")),
+    private let moods: [(emoji: String, label: String, color: Color, score: Int)] = [
+        ("😄", "Great",    Color(hex: "3DAD78"), 9),
+        ("🙂", "Good",     Color(hex: "7B6CF0"), 7),
+        ("😐", "Okay",     Color(hex: "3A7FC1"), 5),
+        ("😔", "Low",      Color(hex: "C98A1A"), 3),
+        ("😢", "Sad",      Color(hex: "E5534B"), 2),
+        ("😤", "Stressed", Color(hex: "9B59B6"), 4),
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("How are you feeling today?")
-                    .font(.dianeSubhead)
-                    .foregroundStyle(Color.dianeTextPrimary)
-                Text("Tap to log your current mood")
-                    .font(.dianeCaption)
-                    .foregroundStyle(Color.dianeTextSecondary)
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("How are you feeling today?")
+                        .font(.dianeSubhead)
+                        .foregroundStyle(Color.dianeTextPrimary)
+                    Text("Tap to log your current mood")
+                        .font(.dianeCaption)
+                        .foregroundStyle(Color.dianeTextSecondary)
+                }
+                Spacer()
+                if selected != nil {
+                    Button { showLogSheet = true } label: {
+                        HStack(spacing: 4) {
+                            Text("Log it")
+                                .font(.dianeCaption)
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                        .foregroundStyle(Color.dianePrimary)
+                    }
+                    .buttonStyle(.plain)
+                    .transition(.opacity.combined(with: .move(edge: .trailing)))
+                }
             }
             .padding(.horizontal, Spacing.lg)
+            .animation(Motion.smooth, value: selected)
 
             HStack(spacing: 0) {
                 ForEach(moods, id: \.label) { mood in
                     let isSelected = selected == mood.label
-                    Button { withAnimation(Motion.smooth) { selected = mood.label } } label: {
+                    Button {
+                        withAnimation(Motion.bounce) { selected = mood.label }
+                    } label: {
                         VStack(spacing: Spacing.xs) {
                             Text(mood.emoji)
-                                .font(.system(size: 28))
-                                .scaleEffect(isSelected ? 1.2 : 1.0)
+                                .font(.system(size: 26))
+                                .scaleEffect(isSelected ? 1.25 : 1.0)
                                 .animation(Motion.bounce, value: isSelected)
                             Text(mood.label)
-                                .font(.system(size: 10, weight: isSelected ? .bold : .medium, design: .rounded))
+                                .font(.system(size: 9, weight: isSelected ? .bold : .medium, design: .rounded))
                                 .foregroundStyle(isSelected ? mood.color : Color.dianeTextSecondary)
                         }
                         .frame(maxWidth: .infinity)
@@ -798,14 +808,18 @@ struct MoodCheckInSection: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, Spacing.sm)
+            .padding(.horizontal, Spacing.xs)
             .padding(.vertical, Spacing.xs)
             .background(
                 RoundedRectangle(cornerRadius: Radius.lg)
                     .fill(Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Color.dianeBorder, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
             )
             .padding(.horizontal, Spacing.lg)
+        }
+        .sheet(isPresented: $showLogSheet) {
+            LogMoodSheet(vm: moodVM)
         }
     }
 }

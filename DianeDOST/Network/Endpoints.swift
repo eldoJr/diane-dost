@@ -24,7 +24,24 @@ enum Endpoint {
     // Agent
     case solveProblem
     case breakdownGoal
+    case cognitiveReframer
+    case distortionDetector
+    case thoughtChallenger
+    case decisionMatrix
+    case microStepLauncher
+    case habitArchitect
+    case groundingGuide
+    case breathingPacer
+    case emotionWheelMapper
     case analyzeEmotion
+    case triggerTracker
+    case patternAnalyzer
+    case boundaryScriptBuilder
+    case conflictMediator
+    case guidedJournaler
+    case valuesClarifier
+    case sleepHygienePlanner
+    case crisisEscalator
 
     // Health
     case health
@@ -47,7 +64,24 @@ enum Endpoint {
         case .markInsightRead(let id):      return "/therapy/insights/\(id)/read"
         case .solveProblem:                 return "/agent/solve"
         case .breakdownGoal:                return "/agent/breakdown"
+        case .cognitiveReframer:            return "/agent/cognitive-reframe"
+        case .distortionDetector:           return "/agent/distortion-detect"
+        case .thoughtChallenger:            return "/agent/thought-challenge"
+        case .decisionMatrix:               return "/agent/decision-matrix"
+        case .microStepLauncher:            return "/agent/micro-steps"
+        case .habitArchitect:               return "/agent/habit-architect"
+        case .groundingGuide:               return "/agent/grounding"
+        case .breathingPacer:               return "/agent/breathing"
+        case .emotionWheelMapper:           return "/agent/emotion-wheel"
         case .analyzeEmotion:               return "/agent/analyze-emotion"
+        case .triggerTracker:               return "/agent/trigger-tracker"
+        case .patternAnalyzer:              return "/agent/pattern-analyzer"
+        case .boundaryScriptBuilder:        return "/agent/boundary-script"
+        case .conflictMediator:             return "/agent/conflict-mediate"
+        case .guidedJournaler:              return "/agent/guided-journal"
+        case .valuesClarifier:              return "/agent/values-clarify"
+        case .sleepHygienePlanner:          return "/agent/sleep-hygiene"
+        case .crisisEscalator:              return "/agent/crisis-escalate"
         case .health:                       return "/health"
         }
     }
@@ -55,7 +89,13 @@ enum Endpoint {
     var method: String {
         switch self {
         case .register, .login, .createSession, .chat, .endSession,
-             .logMood, .solveProblem, .breakdownGoal, .analyzeEmotion:
+             .logMood, .solveProblem, .breakdownGoal, .cognitiveReframer,
+             .distortionDetector, .thoughtChallenger, .decisionMatrix,
+             .microStepLauncher, .habitArchitect, .groundingGuide,
+             .breathingPacer, .emotionWheelMapper, .analyzeEmotion,
+             .triggerTracker, .patternAnalyzer, .boundaryScriptBuilder,
+             .conflictMediator, .guidedJournaler, .valuesClarifier,
+             .sleepHygienePlanner, .crisisEscalator:
             return "POST"
         case .closeSession, .markInsightRead:
             return "PATCH"

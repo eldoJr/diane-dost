@@ -198,6 +198,7 @@ struct DianeHamburger: View {
 // ─────────────────────────────────────────────
 struct DianeTopBar: View {
     var title: String = "DianeDOST"
+    var trailingItem: AnyView? = nil
     @Environment(\.showSidebar) private var showSidebar
 
     var body: some View {
@@ -207,6 +208,11 @@ struct DianeTopBar: View {
                 .foregroundStyle(Color.dianeTextPrimary)
 
             Spacer()
+
+            if let trailing = trailingItem {
+                trailing
+                    .padding(.trailing, Spacing.md)
+            }
 
             Button {
                 withAnimation(Motion.smooth) { showSidebar.wrappedValue = true }

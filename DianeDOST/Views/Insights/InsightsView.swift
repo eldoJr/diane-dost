@@ -1,50 +1,280 @@
 import SwiftUI
 
+// MARK: - InsightsView
+
 struct InsightsView: View {
     @StateObject private var vm = InsightsViewModel()
+    @State private var selectedType: InsightType? = nil
+    @State private var expandedID: String? = nil
+
+    private var displayed: [Insight] {
+        guard let type = selectedType else { return vm.insights }
+        return vm.insights.filter { $0.type == type }
+    }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 LinearGradient.dianeBackground.ignoresSafeArea()
 
-                Group {
-                    if vm.isLoading && vm.insights.isEmpty {
-                        ProgressView().tint(Color.dianeSecondary)
-                    } else if vm.insights.isEmpty {
-                        VStack(spacing: Spacing.sm) {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 48))
-                                .foregroundStyle(Color.dianeTextSecondary)
-                            Text("No insights yet")
-                                .font(.dianeSubhead)
-                                .foregroundStyle(Color.dianeTextSecondary)
-                            Text("Keep using DIANE to unlock patterns")
-                                .font(.dianeBody)
-                                .foregroundStyle(Color.dianeTextSecondary.opacity(0.7))
+                ScrollView {
+                    VStack(spacing: Spacing.xl) {
+
+                        // ── Summary hero ───────────────────────────────
+                        if !vm.insights.isEmpty {
+                            InsightsSummaryCard(insights: vm.insights)
+                                .padding(.horizontal, Spacing.lg)
+                                .padding(.top, Spacing.md)
                         }
-                    } else {
-                        ScrollView {
+
+                        // ── Type filter chips ──────────────────────────
+                        if !vm.insights.isEmpty {
+                            typeFilterRow
+                        }
+
+                        // ── Content ────────────────────────────────────
+                        if vm.isLoading && vm.insights.isEmpty {
+                            loadingState
+                                .padding(.top, Spacing.md)
+                        } else if displayed.isEmpty {
+                            emptyState
+                        } else {
                             LazyVStack(spacing: Spacing.sm) {
-                                ForEach(vm.insights) { insight in
-                                    InsightCard(insight: insight) {
-                                        Task { await vm.markRead(id: insight.id) }
-                                    }
+                                ForEach(displayed) { insight in
+                                    InsightCard(
+                                        insight: insight,
+                                        isExpanded: expandedID == insight.id,
+                                        onTap: {
+                                            withAnimation(Motion.smooth) {
+                                                expandedID = expandedID == insight.id ? nil : insight.id
+                                            }
+                                            if !insight.isRead {
+                                                Task { await vm.markRead(id: insight.id) }
+                                            }
+                                        }
+                                    )
                                     .padding(.horizontal, Spacing.lg)
                                 }
                             }
-                            .padding(.vertical, Spacing.md)
                         }
-                        .scrollBounceBehavior(.basedOnSize)
+
+                        Spacer().frame(height: Spacing.xxl)
                     }
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .refreshable { await vm.fetchInsights() }
             }
-            .navigationTitle("Insights")
-            .navigationBarTitleDisplayMode(.large)
             .navigationBarHidden(true)
             .safeAreaInset(edge: .top, spacing: 0) { DianeTopBar(title: "Insights") }
         }
         .task { await vm.fetchInsights() }
+    }
+
+    // MARK: Type filter row
+
+    private var typeFilterRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Spacing.xs) {
+                typeChip(label: "All", icon: "square.grid.2x2", type: nil)
+                ForEach(InsightType.allCases, id: \.self) { type in
+                    typeChip(label: type.displayName, icon: type.icon, type: type)
+                }
+            }
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, Spacing.xs)
+        }
+    }
+
+    @ViewBuilder
+    private func typeChip(label: String, icon: String, type: InsightType?) -> some View {
+        let isActive = selectedType == type
+        let count = type == nil ? vm.insights.count : vm.insights.filter { $0.type == type }.count
+        Button {
+            withAnimation(Motion.smooth) { selectedType = type }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(label)
+                    .font(.dianeLabel)
+                if count > 0 {
+                    Text("\(count)")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(isActive ? Color.dianePrimary : Color.dianeTextSecondary)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(isActive ? .white : Color.dianeBorder))
+                }
+            }
+            .foregroundStyle(isActive ? .white : Color.dianeTextSecondary)
+            .padding(.horizontal, Spacing.md)
+            .padding(.vertical, Spacing.sm)
+            .background(
+                Capsule()
+                    .fill(isActive ? AnyShapeStyle(LinearGradient.dianePrimary) : AnyShapeStyle(Color.dianeSurface))
+                    .overlay(Capsule().strokeBorder(isActive ? Color.clear : Color.dianeBorder, lineWidth: 1))
+            )
+        }
+        .buttonStyle(.plain)
+        .animation(Motion.default, value: isActive)
+    }
+
+    // MARK: Loading state
+
+    private var loadingState: some View {
+        VStack(spacing: Spacing.sm) {
+            ForEach(0..<4, id: \.self) { _ in
+                InsightCardSkeleton()
+                    .padding(.horizontal, Spacing.lg)
+            }
+        }
+    }
+
+    // MARK: Empty state
+
+    private var emptyState: some View {
+        VStack(spacing: Spacing.lg) {
+            ZStack {
+                Circle()
+                    .fill(Color(hex: "EDE9FF"))
+                    .frame(width: 88, height: 88)
+                Image(systemName: selectedType == nil ? "sparkles" : (selectedType?.icon ?? "sparkles"))
+                    .font(.system(size: 34, weight: .medium))
+                    .foregroundStyle(Color(hex: "7B6CF0"))
+            }
+
+            VStack(spacing: Spacing.xs) {
+                Text(selectedType == nil ? "No insights yet" : "No \(selectedType!.displayName.lowercased()) insights")
+                    .font(.dianeSubhead)
+                    .foregroundStyle(Color.dianeTextPrimary)
+                Text(selectedType == nil
+                     ? "DIANE analyses your sessions and mood logs\nto surface personalised insights over time."
+                     : "No insights of this type have been generated yet.\nKeep engaging with DIANE to unlock more.")
+                    .font(.dianeCaption)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(3)
+            }
+
+            if selectedType != nil {
+                Button { withAnimation(Motion.smooth) { selectedType = nil } } label: {
+                    HStack(spacing: Spacing.xs) {
+                        Text("View all insights")
+                            .font(.dianeLabel)
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundStyle(Color(hex: "7B6CF0"))
+                    .padding(.horizontal, Spacing.lg)
+                    .padding(.vertical, Spacing.sm)
+                    .background(Capsule().strokeBorder(Color(hex: "7B6CF0").opacity(0.4), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Spacing.xxl)
+        .padding(.horizontal, Spacing.lg)
+    }
+}
+
+// MARK: - Summary Hero Card
+
+private struct InsightsSummaryCard: View {
+    let insights: [Insight]
+
+    private var unread: Int { insights.filter { !$0.isRead }.count }
+    private var patternCount: Int { insights.filter { $0.type == .pattern }.count }
+    private var milestoneCount: Int { insights.filter { $0.type == .milestone }.count }
+    private var avgConfidence: Double {
+        guard !insights.isEmpty else { return 0 }
+        return insights.map(\.confidence).reduce(0, +) / Double(insights.count)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+
+            // ── Top row ────────────────────────────────────────────────
+            HStack(alignment: .center, spacing: Spacing.md) {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    HStack(spacing: Spacing.xs) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.dianePrimary)
+                        Text("Your Insights")
+                            .font(.system(size: 9, weight: .bold, design: .rounded))
+                            .tracking(1.2)
+                            .foregroundStyle(Color.dianePrimary)
+                            .textCase(.uppercase)
+                    }
+                    Text("Personalised analysis from your\nsessions and mood patterns.")
+                        .font(.dianeBodySmall)
+                        .foregroundStyle(Color.dianeTextSecondary)
+                        .lineSpacing(2)
+                }
+
+                Spacer()
+
+                // Unread badge
+                if unread > 0 {
+                    VStack(spacing: 2) {
+                        Text("\(unread)")
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .foregroundStyle(Color.dianePrimary)
+                        Text("unread")
+                            .font(.system(size: 9, weight: .medium, design: .rounded))
+                            .foregroundStyle(Color.dianeTextSecondary)
+                    }
+                    .frame(width: 56, height: 56)
+                    .background(Color.dianePrimary.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.md))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.md).strokeBorder(Color.dianePrimary.opacity(0.20), lineWidth: 1))
+                }
+            }
+            .padding(Spacing.lg)
+
+            // ── Divider ────────────────────────────────────────────────
+            Rectangle()
+                .fill(Color.dianeBorderSubtle)
+                .frame(height: 1)
+                .padding(.horizontal, Spacing.lg)
+
+            // ── Stats row ──────────────────────────────────────────────
+            HStack(spacing: 0) {
+                summaryCell(value: "\(insights.count)", label: "Total")
+                divider
+                summaryCell(value: "\(patternCount)", label: "Patterns")
+                divider
+                summaryCell(value: "\(milestoneCount)", label: "Milestones")
+                divider
+                summaryCell(value: "\(Int(avgConfidence * 100))%", label: "Avg. Confidence")
+            }
+            .padding(.vertical, Spacing.md)
+        }
+        .background(
+            RoundedRectangle(cornerRadius: Radius.lg)
+                .fill(Color.dianeSurface)
+                .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                    .strokeBorder(Color.dianeBorder, lineWidth: 1))
+        )
+        .dianeElevation(Elevation.low)
+    }
+
+    private func summaryCell(value: String, label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .foregroundStyle(Color.dianeTextPrimary)
+            Text(label)
+                .font(.dianeCaption)
+                .foregroundStyle(Color.dianeTextSecondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Color.dianeBorderSubtle)
+            .frame(width: 1, height: 28)
     }
 }
 
@@ -52,71 +282,273 @@ struct InsightsView: View {
 
 struct InsightCard: View {
     let insight: Insight
-    let onRead: () -> Void
+    let isExpanded: Bool
+    let onTap: () -> Void
 
-    var typeConfig: (icon: String, color: Color) {
+    private var config: (icon: String, label: String, color: Color, actionLabel: String, actionIcon: String) {
         switch insight.type {
-        case .pattern:        return ("waveform.path.ecg", .dianeSecondary)
-        case .recommendation: return ("lightbulb.fill", .dianeMoodHigh)
-        case .warning:        return ("exclamationmark.triangle.fill", .dianeMoodLow)
-        case .milestone:      return ("star.fill", .dianeMoodMid)
+        case .pattern:
+            return ("waveform.path.ecg", "Pattern", Color(hex: "3A7FC1"), "Explore Pattern", "arrow.right.circle")
+        case .recommendation:
+            return ("lightbulb.fill", "Recommendation", Color(hex: "C98A1A"), "Apply This", "checkmark.circle")
+        case .warning:
+            return ("exclamationmark.triangle.fill", "Attention Needed", Color(hex: "E5534B"), "Address This", "shield.fill")
+        case .milestone:
+            return ("star.fill", "Milestone", Color(hex: "3DAD78"), "Celebrate", "hands.sparkles.fill")
         }
     }
 
     var body: some View {
-        Button(action: { if !insight.isRead { onRead() } }) {
-            DianeCard {
+        Button(action: onTap) {
+            VStack(alignment: .leading, spacing: 0) {
+
+                // ── Main row ───────────────────────────────────────────
                 HStack(alignment: .top, spacing: Spacing.md) {
-                    // Icon
-                    Image(systemName: typeConfig.icon)
-                        .font(.system(size: 20))
-                        .foregroundStyle(typeConfig.color)
-                        .frame(width: 36, height: 36)
-                        .background(typeConfig.color.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.sm))
+
+                    // Icon badge
+                    ZStack {
+                        RoundedRectangle(cornerRadius: Radius.sm)
+                            .fill(config.color.opacity(insight.isRead ? 0.07 : 0.13))
+                            .frame(width: 46, height: 46)
+                        Image(systemName: config.icon)
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundStyle(config.color.opacity(insight.isRead ? 0.6 : 1.0))
+                    }
 
                     VStack(alignment: .leading, spacing: Spacing.xs) {
-                        HStack {
-                            Text(insight.type.rawValue.capitalized)
-                                .font(.dianeCaption)
-                                .foregroundStyle(typeConfig.color)
+
+                        // Header row
+                        HStack(alignment: .center, spacing: Spacing.xs) {
+                            Text(config.label.uppercased())
+                                .font(.system(size: 9, weight: .bold, design: .rounded))
+                                .tracking(1)
+                                .foregroundStyle(config.color.opacity(insight.isRead ? 0.6 : 1.0))
+                                .padding(.horizontal, Spacing.sm)
+                                .padding(.vertical, 3)
+                                .background(config.color.opacity(insight.isRead ? 0.06 : 0.10), in: Capsule())
+
                             Spacer()
+
                             if !insight.isRead {
-                                Circle()
-                                    .fill(Color.dianePrimary)
-                                    .frame(width: 8, height: 8)
+                                HStack(spacing: 4) {
+                                    Circle()
+                                        .fill(Color.dianePrimary)
+                                        .frame(width: 6, height: 6)
+                                    Text("New")
+                                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                                        .foregroundStyle(Color.dianePrimary)
+                                }
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(Color.dianePrimary.opacity(0.10), in: Capsule())
                             }
+
+                            Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color.dianeTextPlaceholder)
+                                .animation(Motion.smooth, value: isExpanded)
                         }
 
+                        // Content — truncated when collapsed
                         Text(insight.content)
                             .font(.dianeBody)
-                            .foregroundStyle(Color.dianeTextPrimary)
+                            .foregroundStyle(insight.isRead ? Color.dianeTextSecondary : Color.dianeTextPrimary)
                             .multilineTextAlignment(.leading)
+                            .lineLimit(isExpanded ? nil : 2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .animation(Motion.smooth, value: isExpanded)
 
-                        HStack {
+                        // Footer
+                        HStack(spacing: Spacing.xs) {
+                            Image(systemName: "clock")
+                                .font(.system(size: 10))
                             Text(insight.createdAt, style: .relative)
                                 .font(.dianeCaption)
-                                .foregroundStyle(Color.dianeTextSecondary)
+
                             Spacer()
-                            ConfidenceBadge(confidence: insight.confidence)
+
+                            ConfidenceBadge(confidence: insight.confidence, color: config.color)
                         }
+                        .foregroundStyle(Color.dianeTextSecondary)
                     }
                 }
+                .padding(Spacing.md)
+
+                // ── Expanded detail ────────────────────────────────────
+                if isExpanded {
+                    VStack(spacing: 0) {
+                        Rectangle()
+                            .fill(Color.dianeBorderSubtle)
+                            .frame(height: 1)
+                            .padding(.horizontal, Spacing.md)
+
+                        HStack(spacing: Spacing.sm) {
+                            // What this means
+                            VStack(alignment: .leading, spacing: Spacing.xs) {
+                                Text("What this means")
+                                    .font(.dianeCaption)
+                                    .foregroundStyle(Color.dianeTextSecondary)
+                                    .textCase(.uppercase)
+                                    .tracking(0.6)
+                                Text(insight.type.explanationText)
+                                    .font(.dianeBodySmall)
+                                    .foregroundStyle(Color.dianeTextSecondary)
+                                    .lineSpacing(3)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                            // Action button
+                            Button {} label: {
+                                VStack(spacing: Spacing.xs) {
+                                    Image(systemName: config.actionIcon)
+                                        .font(.system(size: 18, weight: .medium))
+                                        .foregroundStyle(config.color)
+                                    Text(config.actionLabel)
+                                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(config.color)
+                                        .multilineTextAlignment(.center)
+                                }
+                                .frame(width: 72)
+                                .padding(.vertical, Spacing.sm)
+                                .background(config.color.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.sm))
+                                .overlay(RoundedRectangle(cornerRadius: Radius.sm)
+                                    .strokeBorder(config.color.opacity(0.20), lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, Spacing.md)
+                        .padding(.vertical, Spacing.md)
+                    }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
             }
-            .opacity(insight.isRead ? 0.6 : 1.0)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.lg)
+                    .fill(Color.dianeSurface)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Radius.lg)
+                            .strokeBorder(
+                                isExpanded
+                                    ? config.color.opacity(0.45)
+                                    : (insight.isRead ? Color.dianeBorder : config.color.opacity(0.30)),
+                                lineWidth: (isExpanded || !insight.isRead) ? 1.5 : 1
+                            )
+                    )
+            )
+            .dianeElevation(isExpanded ? Elevation.mid : Elevation.low)
+            .opacity(insight.isRead && !isExpanded ? 0.70 : 1.0)
         }
         .buttonStyle(.plain)
+        .animation(Motion.smooth, value: isExpanded)
     }
 }
 
+// MARK: - Confidence Badge
+
 struct ConfidenceBadge: View {
     let confidence: Double
+    var color: Color = Color.dianeTextSecondary
+
+    private var label: String {
+        switch confidence {
+        case 0.85...: return "High confidence"
+        case 0.60..<0.85: return "Moderate"
+        default: return "Low confidence"
+        }
+    }
+
+    private var dotColor: Color {
+        switch confidence {
+        case 0.85...: return .dianeSuccess
+        case 0.60..<0.85: return .dianeWarning
+        default: return .dianeError
+        }
+    }
 
     var body: some View {
-        Text("\(Int(confidence * 100))% confidence")
-            .font(.dianeCaption)
-            .foregroundStyle(Color.dianeTextSecondary)
-            .padding(.horizontal, Spacing.sm)
-            .padding(.vertical, 2)
-            .background(Color.white.opacity(0.06), in: Capsule())
+        HStack(spacing: 4) {
+            Circle()
+                .fill(dotColor)
+                .frame(width: 5, height: 5)
+            Text(label)
+                .font(.system(size: 9, weight: .medium, design: .rounded))
+                .foregroundStyle(Color.dianeTextSecondary)
+        }
+        .padding(.horizontal, Spacing.sm)
+        .padding(.vertical, 3)
+        .background(Color.dianeBorderSubtle, in: Capsule())
+    }
+}
+
+// MARK: - Skeleton
+
+private struct InsightCardSkeleton: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.md) {
+            RoundedRectangle(cornerRadius: Radius.sm)
+                .fill(Color.dianeBorder)
+                .frame(width: 46, height: 46)
+
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                HStack {
+                    Capsule().fill(Color.dianeBorder).frame(width: 88, height: 14)
+                    Spacer()
+                    Capsule().fill(Color.dianeBorder).frame(width: 44, height: 14)
+                }
+                RoundedRectangle(cornerRadius: 4).fill(Color.dianeBorderSubtle).frame(height: 13)
+                RoundedRectangle(cornerRadius: 4).fill(Color.dianeBorderSubtle).frame(width: 220, height: 13)
+                HStack {
+                    Capsule().fill(Color.dianeBorder).frame(width: 64, height: 11)
+                    Spacer()
+                    Capsule().fill(Color.dianeBorder).frame(width: 96, height: 11)
+                }
+            }
+        }
+        .padding(Spacing.md)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.lg)
+                .fill(Color.dianeSurface)
+                .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                    .strokeBorder(Color.dianeBorder, lineWidth: 1))
+        )
+        .shimmer()
+    }
+}
+
+// MARK: - InsightType extensions
+
+extension InsightType: CaseIterable {
+    public static var allCases: [InsightType] { [.pattern, .recommendation, .warning, .milestone] }
+
+    var displayName: String {
+        switch self {
+        case .pattern:        return "Patterns"
+        case .recommendation: return "Recommendations"
+        case .warning:        return "Attention"
+        case .milestone:      return "Milestones"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .pattern:        return "waveform.path.ecg"
+        case .recommendation: return "lightbulb.fill"
+        case .warning:        return "exclamationmark.triangle.fill"
+        case .milestone:      return "star.fill"
+        }
+    }
+
+    var explanationText: String {
+        switch self {
+        case .pattern:
+            return "DIANE detected a recurring behavioural or emotional pattern across your recent sessions. Understanding this pattern can help you make more intentional choices."
+        case .recommendation:
+            return "Based on your progress and session history, DIANE is suggesting a specific action or practice that may support your mental wellness goals."
+        case .warning:
+            return "DIANE has identified something that may need your attention. This is not a diagnosis — it's a prompt to reflect or speak with a professional if needed."
+        case .milestone:
+            return "You've reached a meaningful point in your wellness journey. Milestones reflect consistent effort and positive growth over time."
+        }
     }
 }
