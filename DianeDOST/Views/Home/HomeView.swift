@@ -77,6 +77,7 @@ struct MainTabView: View {
     @EnvironmentObject var auth: AuthManager
     @StateObject private var insightsVM = InsightsViewModel()
     @State private var showSidebar = false
+    @Binding var reminderSessionId: String?
 
     var body: some View {
         ZStack {
@@ -102,6 +103,39 @@ struct MainTabView: View {
             .task { await insightsVM.fetchInsights(unreadOnly: true) }
 
             DianeSidebar(isOpen: $showSidebar, onLogout: { auth.logout() })
+        }
+        // Navigate to session when tapping a push notification
+        .navigationDestination(item: Binding(
+            get: { reminderSessionId.map { ReminderSession(id: $0) } },
+            set: { reminderSessionId = $0?.id }
+        )) { reminder in
+            ReminderSessionLoader(sessionId: reminder.id)
+        }
+    }
+}
+
+// Lightweight wrapper so navigationDestination(item:) works with a String
+private struct ReminderSession: Identifiable, Hashable { let id: String }
+
+// Loads the session then pushes ChatView
+private struct ReminderSessionLoader: View {
+    let sessionId: String
+    @State private var session: Session?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let session {
+                ChatView(session: session)
+            } else if failed {
+                Text("Session not found").foregroundStyle(Color.dianeTextSecondary)
+            } else {
+                ProgressView()
+                    .task {
+                        session = try? await APIClient.shared.request(.getSession(id: sessionId))
+                        if session == nil { failed = true }
+                    }
+            }
         }
     }
 }

@@ -14,7 +14,10 @@ struct DianeDOSTApp: App {
             ContentView()
                 .environmentObject(auth)
                 .preferredColorScheme(preferredScheme)
-                .task { await APIClient.shared.warmUp() }
+                .task {
+                    await APIClient.shared.warmUp()
+                    LocalNotificationManager.shared.requestPermission()
+                }
         }
     }
 }

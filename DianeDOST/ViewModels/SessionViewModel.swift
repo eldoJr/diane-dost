@@ -29,6 +29,7 @@ final class SessionViewModel: ObservableObject {
                 body: CreateSessionRequest(title: title, moodBefore: moodBefore, mode: mode, expertType: expertType, topics: topics, scheduledAt: scheduledAt)
             )
             sessions.insert(session, at: 0)
+            LocalNotificationManager.shared.scheduleReminder(for: session)
             return session
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
@@ -45,6 +46,17 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
+    func archiveSession(id: String) async {
+        do {
+            let updated: Session = try await api.request(.cancelSession(id: id))
+            if let idx = sessions.firstIndex(where: { $0.id == id }) {
+                sessions[idx] = updated
+            }
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
     func rescheduleSession(id: String, scheduledAt: Date) async -> Session? {
         isLoading = true
         defer { isLoading = false }
@@ -53,6 +65,7 @@ final class SessionViewModel: ObservableObject {
             let body = ["scheduled_at": iso.string(from: scheduledAt)]
             let updated: Session = try await api.request(.rescheduleSession(id: id), body: body)
             if let idx = sessions.firstIndex(where: { $0.id == id }) { sessions[idx] = updated }
+            LocalNotificationManager.shared.scheduleReminder(for: updated)
             return updated
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
@@ -63,6 +76,7 @@ final class SessionViewModel: ObservableObject {
     func cancelSession(id: String) async {
         do {
             let _: Session = try await api.request(.cancelSession(id: id))
+            LocalNotificationManager.shared.cancelReminder(for: id)
             sessions.removeAll { $0.id == id }
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription

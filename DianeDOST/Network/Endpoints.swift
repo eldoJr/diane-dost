@@ -100,7 +100,7 @@ enum Endpoint {
         case .homeContent:                   return "/home/content"
         case .homeAssessments:               return "/home/assessments"
         case .homeSelfTests:                 return "/home/self-tests"
-        case .health:                       return "/health"
+        case .health:                        return "/health"
         }
     }
 
@@ -113,12 +113,10 @@ enum Endpoint {
              .breathingPacer, .emotionWheelMapper, .analyzeEmotion,
              .triggerTracker, .patternAnalyzer, .boundaryScriptBuilder,
              .conflictMediator, .guidedJournaler, .valuesClarifier,
-             .sleepHygienePlanner, .crisisEscalator:
+             .sleepHygienePlanner, .crisisEscalator, .startSession:
             return "POST"
         case .closeSession, .rescheduleSession, .cancelSession, .markInsightRead:
             return "PATCH"
-        case .startSession:
-            return "POST"
         case .deleteSession:
             return "DELETE"
         default:

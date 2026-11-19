@@ -14,7 +14,7 @@ struct SessionListView: View {
     enum BulkAction { case delete, archive }
 
     private let filters: [(label: String, value: String?)] = [
-        ("All", nil), ("Active", "active"), ("Closed", "closed"), ("Archived", "archived")
+        ("All", nil), ("Scheduled", "scheduled"), ("Active", "active"), ("Closed", "closed"), ("Archived", "archived")
     ]
 
     private var filtered: [Session] {

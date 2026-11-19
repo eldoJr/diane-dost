@@ -462,9 +462,10 @@ struct StatusPill: View {
 
     private var color: Color {
         switch status {
-        case .active:   return .dianePrimary
-        case .closed:   return .dianeMoodHigh
-        case .archived: return .dianeTextSecondary
+        case .scheduled: return .dianeWarning
+        case .active:    return .dianePrimary
+        case .closed:    return .dianeMoodHigh
+        case .archived:  return .dianeTextSecondary
         }
     }
 
