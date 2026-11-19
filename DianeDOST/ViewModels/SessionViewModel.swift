@@ -45,12 +45,25 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
-    func archiveSession(id: String) async {
+    func rescheduleSession(id: String, scheduledAt: Date) async -> Session? {
+        isLoading = true
+        defer { isLoading = false }
         do {
-            let updated: Session = try await api.request(.archiveSession(id: id))
-            if let idx = sessions.firstIndex(where: { $0.id == id }) {
-                sessions[idx] = updated
-            }
+            let iso = ISO8601DateFormatter()
+            let body = ["scheduled_at": iso.string(from: scheduledAt)]
+            let updated: Session = try await api.request(.rescheduleSession(id: id), body: body)
+            if let idx = sessions.firstIndex(where: { $0.id == id }) { sessions[idx] = updated }
+            return updated
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            return nil
+        }
+    }
+
+    func cancelSession(id: String) async {
+        do {
+            let _: Session = try await api.request(.cancelSession(id: id))
+            sessions.removeAll { $0.id == id }
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }

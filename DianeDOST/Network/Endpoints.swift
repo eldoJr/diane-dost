@@ -10,7 +10,8 @@ enum Endpoint {
     case listSessions(page: Int, limit: Int, status: String?)
     case getSession(id: String)
     case closeSession(id: String)
-    case archiveSession(id: String)
+    case rescheduleSession(id: String)
+    case cancelSession(id: String)
     case deleteSession(id: String)
 
     // Therapy
@@ -63,7 +64,8 @@ enum Endpoint {
         case .listSessions:                 return "/sessions"
         case .getSession(let id):           return "/sessions/\(id)"
         case .closeSession(let id):         return "/sessions/\(id)/close"
-        case .archiveSession(let id):       return "/sessions/\(id)/archive"
+        case .rescheduleSession(let id):    return "/sessions/\(id)/reschedule"
+        case .cancelSession(let id):        return "/sessions/\(id)/cancel"
         case .deleteSession(let id):        return "/sessions/\(id)"
         case .startSession(let sid):         return "/therapy/chat/\(sid)/start"
         case .chat(let sid):                return "/therapy/chat/\(sid)"
@@ -113,7 +115,7 @@ enum Endpoint {
              .conflictMediator, .guidedJournaler, .valuesClarifier,
              .sleepHygienePlanner, .crisisEscalator:
             return "POST"
-        case .closeSession, .archiveSession, .markInsightRead:
+        case .closeSession, .rescheduleSession, .cancelSession, .markInsightRead:
             return "PATCH"
         case .startSession:
             return "POST"

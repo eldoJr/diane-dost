@@ -32,7 +32,7 @@ struct Session: Codable, Identifiable, Hashable {
 }
 
 enum SessionStatus: String, Codable, Hashable {
-    case active, closed, archived
+    case scheduled, active, closed, archived
 }
 
 struct CreateSessionRequest: Codable {

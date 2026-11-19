@@ -196,7 +196,8 @@ struct HomeView: View {
                             UpcomingCarousel(
                                 isLoading: false,
                                 sessions: Array(sessionVM.sessions.prefix(5)),
-                                onJoin: { activeSession = $0 }
+                                onJoin: { activeSession = $0 },
+                                sessionVM: sessionVM
                             )
                         }
                     }
@@ -237,7 +238,7 @@ struct HomeView: View {
             }
         }
         .task {
-            await sessionVM.fetchSessions(status: "active")
+            await sessionVM.fetchSessions(status: "scheduled")
             await homeVM.fetchAll()
         }
     }
@@ -274,6 +275,7 @@ struct UpcomingCarousel: View {
     let isLoading: Bool
     let sessions: [Session]
     let onJoin: (Session) -> Void
+    var sessionVM: SessionViewModel? = nil
 
     @State private var currentIndex = 0
 
@@ -293,7 +295,7 @@ struct UpcomingCarousel: View {
             } else {
                 TabView(selection: $currentIndex) {
                     ForEach(Array(sessions.enumerated()), id: \.element.id) { idx, session in
-                        UpcomingSessionCard(session: session) { onJoin(session) }
+                        UpcomingSessionCard(session: session, onJoin: { onJoin(session) }, sessionVM: sessionVM)
                             .padding(.horizontal, Spacing.lg)
                             .tag(idx)
                     }
@@ -322,8 +324,11 @@ struct UpcomingCarousel: View {
 struct UpcomingSessionCard: View {
     let session: Session
     let onJoin: () -> Void
+    var sessionVM: SessionViewModel? = nil
 
     @State private var showCancelConfirm = false
+    @State private var showRescheduleSheet = false
+    @State private var newDate = Date()
 
     private var monthString: String {
         let f = DateFormatter(); f.dateFormat = "MMM"; return f.string(from: session.startedAt).uppercased()
@@ -439,7 +444,25 @@ struct UpcomingSessionCard: View {
 
             // ── Secondary actions ─────────────────────────────────────
             HStack(spacing: Spacing.sm) {
-                secondaryButton(label: "Reschedule", icon: "clock.arrow.2.circlepath")
+                Button { showRescheduleSheet = true } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "clock.arrow.2.circlepath")
+                            .font(.system(size: 11, weight: .medium))
+                        Text("Reschedule")
+                            .font(.dianeCaption)
+                    }
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .padding(.horizontal, Spacing.sm)
+                    .padding(.vertical, Spacing.xs)
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.sm)
+                            .fill(Color.dianeSurface)
+                            .overlay(RoundedRectangle(cornerRadius: Radius.sm)
+                                .strokeBorder(Color.dianeBorder, lineWidth: 1))
+                    )
+                }
+                .buttonStyle(.plain)
+
                 secondaryButton(label: "Message", icon: "bubble.left.fill")
 
                 Spacer()
@@ -470,8 +493,43 @@ struct UpcomingSessionCard: View {
         .confirmationDialog("Cancel this appointment?",
                             isPresented: $showCancelConfirm,
                             titleVisibility: .visible) {
-            Button("Cancel Appointment", role: .destructive) {}
+            Button("Cancel Appointment", role: .destructive) {
+                Task { await sessionVM?.cancelSession(id: session.id) }
+            }
             Button("Keep It", role: .cancel) {}
+        }
+        .sheet(isPresented: $showRescheduleSheet) {
+            NavigationStack {
+                ZStack {
+                    LinearGradient.dianeBackground.ignoresSafeArea()
+                    VStack(spacing: Spacing.lg) {
+                        DatePicker("", selection: $newDate, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                            .datePickerStyle(.graphical)
+                            .tint(Color.dianePrimary)
+                            .padding(.horizontal, Spacing.sm)
+                            .background(RoundedRectangle(cornerRadius: Radius.lg).fill(Color.dianeSurface))
+                            .padding(.horizontal, Spacing.lg)
+                        Spacer()
+                    }
+                    .padding(.top, Spacing.md)
+                }
+                .navigationTitle("Reschedule Session")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { showRescheduleSheet = false }
+                            .foregroundStyle(Color.dianeTextSecondary)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            showRescheduleSheet = false
+                            Task { await sessionVM?.rescheduleSession(id: session.id, scheduledAt: newDate) }
+                        }
+                        .foregroundStyle(Color.dianePrimary)
+                    }
+                }
+            }
+            .presentationDetents([.medium])
         }
     }
 
