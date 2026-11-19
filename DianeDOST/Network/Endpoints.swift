@@ -10,9 +10,11 @@ enum Endpoint {
     case listSessions(page: Int, limit: Int, status: String?)
     case getSession(id: String)
     case closeSession(id: String)
+    case archiveSession(id: String)
     case deleteSession(id: String)
 
     // Therapy
+    case startSession(sessionId: String)
     case chat(sessionId: String)
     case chatHistory(sessionId: String)
     case endSession(sessionId: String)
@@ -43,6 +45,13 @@ enum Endpoint {
     case sleepHygienePlanner
     case crisisEscalator
 
+    // Home catalog
+    case homeHighlights
+    case homeHabits
+    case homeContent
+    case homeAssessments
+    case homeSelfTests
+
     // Health
     case health
 
@@ -54,7 +63,9 @@ enum Endpoint {
         case .listSessions:                 return "/sessions"
         case .getSession(let id):           return "/sessions/\(id)"
         case .closeSession(let id):         return "/sessions/\(id)/close"
+        case .archiveSession(let id):       return "/sessions/\(id)/archive"
         case .deleteSession(let id):        return "/sessions/\(id)"
+        case .startSession(let sid):         return "/therapy/chat/\(sid)/start"
         case .chat(let sid):                return "/therapy/chat/\(sid)"
         case .chatHistory(let sid):         return "/therapy/chat/\(sid)/history"
         case .endSession(let sid):          return "/therapy/chat/\(sid)/end"
@@ -82,6 +93,11 @@ enum Endpoint {
         case .valuesClarifier:              return "/agent/values-clarify"
         case .sleepHygienePlanner:          return "/agent/sleep-hygiene"
         case .crisisEscalator:              return "/agent/crisis-escalate"
+        case .homeHighlights:                return "/home/highlights"
+        case .homeHabits:                    return "/home/habits"
+        case .homeContent:                   return "/home/content"
+        case .homeAssessments:               return "/home/assessments"
+        case .homeSelfTests:                 return "/home/self-tests"
         case .health:                       return "/health"
         }
     }
@@ -97,7 +113,7 @@ enum Endpoint {
              .conflictMediator, .guidedJournaler, .valuesClarifier,
              .sleepHygienePlanner, .crisisEscalator:
             return "POST"
-        case .closeSession, .markInsightRead:
+        case .startSession, .closeSession, .archiveSession, .markInsightRead:
             return "PATCH"
         case .deleteSession:
             return "DELETE"

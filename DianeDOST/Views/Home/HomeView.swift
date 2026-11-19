@@ -111,6 +111,7 @@ struct MainTabView: View {
 struct HomeView: View {
     @EnvironmentObject var auth: AuthManager
     @StateObject private var sessionVM = SessionViewModel()
+    @StateObject private var homeVM    = HomeViewModel()
     @State private var showNewSession = false
     @State private var activeSession: Session?
 
@@ -189,19 +190,19 @@ struct HomeView: View {
 
                         if sessionVM.isLoading {
                             UpcomingCarousel(isLoading: true, sessions: [], onJoin: { _ in })
-                        } else if sessionVM.sessions.filter({ $0.status == .active }).isEmpty {
+                        } else if sessionVM.sessions.isEmpty {
                             emptyUpcoming
                         } else {
                             UpcomingCarousel(
                                 isLoading: false,
-                                sessions: Array(sessionVM.sessions.filter { $0.status == .active }.prefix(5)),
+                                sessions: Array(sessionVM.sessions.prefix(5)),
                                 onJoin: { activeSession = $0 }
                             )
                         }
                     }
 
                     // ── Highlights ─────────────────────────────────────
-                    HighlightsSection()
+                    HighlightsSection(items: homeVM.highlights)
 
                     // ── Quick Actions ──────────────────────────────────
                     ActionCardsSection()
@@ -210,16 +211,16 @@ struct HomeView: View {
                     MoodCheckInSection()
 
                     // ── Healthy Habits ─────────────────────────────────
-                    HealthyHabitsSection()
+                    HealthyHabitsSection(items: homeVM.habits)
 
                     // ── Articles & Videos ──────────────────────────────
-                    ArticlesVideosSection()
+                    ArticlesVideosSection(items: homeVM.content)
 
                     // ── Assessments ────────────────────────────────────
-                    AssessmentsSection()
+                    AssessmentsSection(items: homeVM.assessments)
 
                     // ── Self Tests ─────────────────────────────────────
-                    SelfTestsSection()
+                    SelfTestsSection(items: homeVM.selfTests)
 
                     Spacer().frame(height: Spacing.xxl)
                 }
@@ -235,7 +236,10 @@ struct HomeView: View {
                 ChatView(session: session)
             }
         }
-        .task { await sessionVM.fetchSessions() }
+        .task {
+            await sessionVM.fetchSessions(status: "active")
+            await homeVM.fetchAll()
+        }
     }
 
     private var emptyUpcoming: some View {
@@ -496,23 +500,8 @@ struct UpcomingSessionCard: View {
 
 // MARK: - Highlights
 
-struct HighlightItem: Identifiable {
-    let id = UUID()
-    let badge: String
-    let badgeColor: Color
-    let cardBg: Color
-    let title: String
-    let date: String
-}
-
-private let sampleHighlights: [HighlightItem] = [
-    .init(badge: "CHEERS MEN",  badgeColor: Color(hex: "7B6CF0"), cardBg: Color(hex: "EDE9FF"), title: "Weekly Reflection",   date: "Today · 5 min"),
-    .init(badge: "MILESTONE",   badgeColor: Color(hex: "3DAD78"), cardBg: Color(hex: "E2F5EC"), title: "30-Day Streak!",       date: "Keep it up"),
-    .init(badge: "TIP",         badgeColor: Color(hex: "C98A1A"), cardBg: Color(hex: "FEF9E2"), title: "Breathe & Reset",      date: "2 min exercise"),
-    .init(badge: "NEW",         badgeColor: Color(hex: "3A7FC1"), cardBg: Color(hex: "E3F0FB"), title: "Mood Pattern Insight", date: "This week"),
-]
-
 struct HighlightsSection: View {
+    let items: [HomeHighlight]
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             Text("Highlights")
@@ -520,31 +509,32 @@ struct HighlightsSection: View {
                 .foregroundStyle(Color.dianeTextPrimary)
                 .padding(.horizontal, Spacing.lg)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Spacing.sm) {
-                    ForEach(sampleHighlights) { item in
-                        HighlightCard(item: item)
+            if !items.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Spacing.sm) {
+                        ForEach(items) { item in HighlightCard(item: item) }
                     }
+                    .padding(.horizontal, Spacing.lg)
                 }
-                .padding(.horizontal, Spacing.lg)
             }
         }
     }
 }
 
 struct HighlightCard: View {
-    let item: HighlightItem
+    let item: HomeHighlight
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
+            let badgeColor = Color(hex: item.badgeColor)
             // Badge
             Text(item.badge)
                 .font(.system(size: 9, weight: .bold, design: .rounded))
                 .tracking(1)
-                .foregroundStyle(item.badgeColor)
+                .foregroundStyle(badgeColor)
                 .padding(.horizontal, Spacing.sm)
                 .padding(.vertical, 3)
-                .background(item.badgeColor.opacity(0.15), in: Capsule())
+                .background(badgeColor.opacity(0.15), in: Capsule())
 
             // Title
             Text(item.title)
@@ -559,10 +549,10 @@ struct HighlightCard: View {
                 HStack(spacing: Spacing.xs) {
                     Image(systemName: "clock")
                         .font(.system(size: 10))
-                    Text(item.date)
+                    Text(item.dateLabel)
                         .font(.dianeCaption)
                 }
-                .foregroundStyle(item.badgeColor.opacity(0.7))
+                .foregroundStyle(badgeColor.opacity(0.7))
 
                 Spacer()
 
@@ -572,14 +562,14 @@ struct HighlightCard: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, Spacing.sm)
                         .padding(.vertical, 4)
-                        .background(item.badgeColor, in: Capsule())
+                        .background(badgeColor, in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(Spacing.md)
         .frame(width: 160, height: 120)
-        .background(item.cardBg, in: RoundedRectangle(cornerRadius: Radius.lg))
+        .background(Color(hex: item.cardBg), in: RoundedRectangle(cornerRadius: Radius.lg))
     }
 }
 
@@ -819,31 +809,15 @@ struct MoodCheckInSection: View {
             .padding(.horizontal, Spacing.lg)
         }
         .sheet(isPresented: $showLogSheet) {
-            LogMoodSheet(vm: moodVM)
+            LogMoodSheet(vm: moodVM, initialScore: moods.first(where: { $0.label == selected })?.score ?? 5)
         }
     }
 }
 
 // MARK: - Healthy Habits
 
-struct HabitCardItem: Identifiable {
-    let id = UUID()
-    let icon: String
-    let iconBg: Color
-    let iconFg: Color
-    let title: String
-    let subtitle: String
-}
-
-private let habitCards: [HabitCardItem] = [
-    .init(icon: "bed.double.fill",           iconBg: Color(hex: "EDE9FF"), iconFg: Color(hex: "7B6CF0"), title: "Habit Tracker",         subtitle: "Build a consistent sleep routine for better mental health"),
-    .init(icon: "brain.head.profile",        iconBg: Color(hex: "E2F5EC"), iconFg: Color(hex: "3DAD78"), title: "Mindful Mondays",       subtitle: "Daily guided breathing & meditation exercises"),
-    .init(icon: "leaf.fill",                 iconBg: Color(hex: "FEF9E2"), iconFg: Color(hex: "C98A1A"), title: "Self Reflection",       subtitle: "Track meals and their impact on your mood"),
-    .init(icon: "bolt.heart.fill",           iconBg: Color(hex: "E3F0FB"), iconFg: Color(hex: "3A7FC1"), title: "Morning Affirmations",  subtitle: "Set daily activity targets to boost your energy"),
-    .init(icon: "pencil.and.list.clipboard", iconBg: Color(hex: "FDE8F0"), iconFg: Color(hex: "C0396B"), title: "Gratitude Journal",     subtitle: "Write 3 things you're grateful for every day"),
-]
-
 struct HealthyHabitsSection: View {
+    let items: [HomeHabit]
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             HStack(alignment: .lastTextBaseline) {
@@ -862,31 +836,31 @@ struct HealthyHabitsSection: View {
             }
             .padding(.horizontal, Spacing.lg)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Spacing.sm) {
-                    ForEach(habitCards) { card in
-                        HabitCard(item: card)
+            if !items.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Spacing.sm) {
+                        ForEach(items) { card in HabitCard(item: card) }
                     }
+                    .padding(.horizontal, Spacing.lg)
                 }
-                .padding(.horizontal, Spacing.lg)
             }
         }
     }
 }
 
 struct HabitCard: View {
-    let item: HabitCardItem
+    let item: HomeHabit
 
     var body: some View {
         VStack(alignment: .center, spacing: Spacing.sm) {
             // Icon
             ZStack {
                 RoundedRectangle(cornerRadius: Radius.md)
-                    .fill(item.iconBg)
+                    .fill(Color(hex: item.iconBg))
                     .frame(width: 52, height: 52)
                 Image(systemName: item.icon)
                     .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(item.iconFg)
+                    .foregroundStyle(Color(hex: item.iconFg))
             }
 
             // Title
@@ -931,6 +905,7 @@ struct HabitCard: View {
 // MARK: - Articles & Videos
 
 struct ArticlesVideosSection: View {
+    let items: [HomeContent]
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             HStack {
@@ -949,49 +924,50 @@ struct ArticlesVideosSection: View {
             }
             .padding(.horizontal, Spacing.lg)
 
-            // Empty state
-            VStack(spacing: Spacing.md) {
-                ZStack {
-                    Circle()
-                        .fill(Color(hex: "EDE9FF"))
-                        .frame(width: 64, height: 64)
-                    Image(systemName: "play.rectangle.on.rectangle")
-                        .font(.system(size: 26, weight: .medium))
-                        .foregroundStyle(Color(hex: "7B6CF0"))
-                }
-                VStack(spacing: Spacing.xs) {
-                    Text("No content yet")
-                        .font(.dianeSubhead)
-                        .foregroundStyle(Color.dianeTextPrimary)
-                    Text("Articles and videos curated for your\nwellness journey will appear here")
-                        .font(.dianeCaption)
-                        .foregroundStyle(Color.dianeTextSecondary)
-                        .multilineTextAlignment(.center)
-                }
-                Button {} label: {
-                    HStack(spacing: Spacing.xs) {
-                        Text("Explore Library")
-                            .font(.dianeLabel)
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 10, weight: .semibold))
+            if items.isEmpty {
+                VStack(spacing: Spacing.md) {
+                    ZStack {
+                        Circle()
+                            .fill(Color(hex: "EDE9FF"))
+                            .frame(width: 64, height: 64)
+                        Image(systemName: "play.rectangle.on.rectangle")
+                            .font(.system(size: 26, weight: .medium))
+                            .foregroundStyle(Color(hex: "7B6CF0"))
                     }
-                    .foregroundStyle(Color(hex: "7B6CF0"))
-                    .padding(.horizontal, Spacing.lg)
-                    .padding(.vertical, Spacing.sm)
-                    .background(
-                        Capsule().strokeBorder(Color(hex: "7B6CF0").opacity(0.4), lineWidth: 1)
-                    )
+                    VStack(spacing: Spacing.xs) {
+                        Text("No content yet")
+                            .font(.dianeSubhead)
+                            .foregroundStyle(Color.dianeTextPrimary)
+                        Text("Articles and videos curated for your\nwellness journey will appear here")
+                            .font(.dianeCaption)
+                            .foregroundStyle(Color.dianeTextSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    Button {} label: {
+                        HStack(spacing: Spacing.xs) {
+                            Text("Explore Library")
+                                .font(.dianeLabel)
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                        .foregroundStyle(Color(hex: "7B6CF0"))
+                        .padding(.horizontal, Spacing.lg)
+                        .padding(.vertical, Spacing.sm)
+                        .background(
+                            Capsule().strokeBorder(Color(hex: "7B6CF0").opacity(0.4), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Spacing.xl)
+                .background(
+                    RoundedRectangle(cornerRadius: Radius.lg)
+                        .fill(Color.dianeSurface)
+                        .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Color.dianeBorder, lineWidth: 1))
+                )
+                .padding(.horizontal, Spacing.lg)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Spacing.xl)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
-                    .fill(Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Color.dianeBorder, lineWidth: 1))
-            )
-            .padding(.horizontal, Spacing.lg)
         }
     }
 }
@@ -999,6 +975,7 @@ struct ArticlesVideosSection: View {
 // MARK: - Assessments
 
 struct AssessmentsSection: View {
+    let items: [HomeAssessment]
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             HStack {
@@ -1017,110 +994,59 @@ struct AssessmentsSection: View {
             }
             .padding(.horizontal, Spacing.lg)
 
-            // Empty state
-            VStack(spacing: Spacing.md) {
-                ZStack {
-                    Circle()
-                        .fill(Color(hex: "E2F5EC"))
-                        .frame(width: 64, height: 64)
-                    Image(systemName: "checklist.checked")
-                        .font(.system(size: 26, weight: .medium))
-                        .foregroundStyle(Color(hex: "3DAD78"))
-                }
-                VStack(spacing: Spacing.xs) {
-                    Text("No assessments taken")
-                        .font(.dianeSubhead)
-                        .foregroundStyle(Color.dianeTextPrimary)
-                    Text("Complete assessments to gain deeper\ninsights into your mental wellness")
-                        .font(.dianeCaption)
-                        .foregroundStyle(Color.dianeTextSecondary)
-                        .multilineTextAlignment(.center)
-                }
-                Button {} label: {
-                    HStack(spacing: Spacing.xs) {
-                        Text("Start Assessment")
-                            .font(.dianeLabel)
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 10, weight: .semibold))
+            if items.isEmpty {
+                VStack(spacing: Spacing.md) {
+                    ZStack {
+                        Circle()
+                            .fill(Color(hex: "E2F5EC"))
+                            .frame(width: 64, height: 64)
+                        Image(systemName: "checklist.checked")
+                            .font(.system(size: 26, weight: .medium))
+                            .foregroundStyle(Color(hex: "3DAD78"))
                     }
-                    .foregroundStyle(Color(hex: "3DAD78"))
-                    .padding(.horizontal, Spacing.lg)
-                    .padding(.vertical, Spacing.sm)
-                    .background(
-                        Capsule().strokeBorder(Color(hex: "3DAD78").opacity(0.4), lineWidth: 1)
-                    )
+                    VStack(spacing: Spacing.xs) {
+                        Text("No assessments taken")
+                            .font(.dianeSubhead)
+                            .foregroundStyle(Color.dianeTextPrimary)
+                        Text("Complete assessments to gain deeper\ninsights into your mental wellness")
+                            .font(.dianeCaption)
+                            .foregroundStyle(Color.dianeTextSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    Button {} label: {
+                        HStack(spacing: Spacing.xs) {
+                            Text("Start Assessment")
+                                .font(.dianeLabel)
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                        .foregroundStyle(Color(hex: "3DAD78"))
+                        .padding(.horizontal, Spacing.lg)
+                        .padding(.vertical, Spacing.sm)
+                        .background(
+                            Capsule().strokeBorder(Color(hex: "3DAD78").opacity(0.4), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Spacing.xl)
+                .background(
+                    RoundedRectangle(cornerRadius: Radius.lg)
+                        .fill(Color.dianeSurface)
+                        .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Color.dianeBorder, lineWidth: 1))
+                )
+                .padding(.horizontal, Spacing.lg)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Spacing.xl)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
-                    .fill(Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Color.dianeBorder, lineWidth: 1))
-            )
-            .padding(.horizontal, Spacing.lg)
         }
     }
 }
 
 // MARK: - Self Tests Carousel
 
-struct SelfTestItem: Identifiable {
-    let id = UUID()
-    let icon: String
-    let iconBg: Color
-    let iconFg: Color
-    let gradientColors: [Color]
-    let title: String
-    let subtitle: String
-    let duration: String
-}
-
-private let selfTests: [SelfTestItem] = [
-    .init(
-        icon: "sun.max.fill",
-        iconBg: .white.opacity(0.25), iconFg: .white,
-        gradientColors: [Color(hex: "7B6CF0"), Color(hex: "5548C8")],
-        title: "Attitude Towards Life",
-        subtitle: "Discover how your mindset shapes your daily experiences and resilience",
-        duration: "5 min · 12 questions"
-    ),
-    .init(
-        icon: "heart.text.square.fill",
-        iconBg: .white.opacity(0.25), iconFg: .white,
-        gradientColors: [Color(hex: "C0396B"), Color(hex: "8B1A4A")],
-        title: "Emotional Intelligence",
-        subtitle: "Measure your ability to understand and manage emotions effectively",
-        duration: "7 min · 16 questions"
-    ),
-    .init(
-        icon: "brain",
-        iconBg: .white.opacity(0.25), iconFg: .white,
-        gradientColors: [Color(hex: "3DAD78"), Color(hex: "1E7A52")],
-        title: "Stress & Anxiety Level",
-        subtitle: "Assess your current stress patterns and identify key triggers",
-        duration: "4 min · 10 questions"
-    ),
-    .init(
-        icon: "person.fill.checkmark",
-        iconBg: .white.opacity(0.25), iconFg: .white,
-        gradientColors: [Color(hex: "3A7FC1"), Color(hex: "1A5A9A")],
-        title: "Self-Esteem Check",
-        subtitle: "Understand your self-worth and confidence across life areas",
-        duration: "6 min · 14 questions"
-    ),
-    .init(
-        icon: "moon.zzz.fill",
-        iconBg: .white.opacity(0.25), iconFg: .white,
-        gradientColors: [Color(hex: "9B59B6"), Color(hex: "6C3483")],
-        title: "Sleep Quality Index",
-        subtitle: "Evaluate your sleep habits and their effect on mental health",
-        duration: "3 min · 8 questions"
-    ),
-]
 
 struct SelfTestsSection: View {
+    let items: [HomeSelfTest]
     @State private var currentIndex = 0
 
     var body: some View {
@@ -1136,7 +1062,7 @@ struct SelfTestsSection: View {
                 }
                 Spacer()
                 HStack(spacing: 5) {
-                    ForEach(0..<selfTests.count, id: \.self) { i in
+                    ForEach(0..<items.count, id: \.self) { i in
                         Capsule()
                             .fill(i == currentIndex ? Color.dianePrimary : Color.dianeBorder)
                             .frame(width: i == currentIndex ? 16 : 5, height: 5)
@@ -1146,28 +1072,31 @@ struct SelfTestsSection: View {
             }
             .padding(.horizontal, Spacing.lg)
 
-            TabView(selection: $currentIndex) {
-                ForEach(Array(selfTests.enumerated()), id: \.element.id) { idx, test in
-                    SelfTestCard(item: test)
-                        .padding(.horizontal, Spacing.lg)
-                        .tag(idx)
+            if !items.isEmpty {
+                TabView(selection: $currentIndex) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { idx, test in
+                        SelfTestCard(item: test)
+                            .padding(.horizontal, Spacing.lg)
+                            .tag(idx)
+                    }
                 }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .frame(height: 220)
+                .animation(Motion.smooth, value: currentIndex)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 220)
-            .animation(Motion.smooth, value: currentIndex)
         }
     }
 }
 
 struct SelfTestCard: View {
-    let item: SelfTestItem
+    let item: HomeSelfTest
 
     var body: some View {
+        let gradientColors = [Color(hex: item.gradientStart), Color(hex: item.gradientEnd)]
         ZStack(alignment: .bottomLeading) {
             // Gradient background
             LinearGradient(
-                colors: item.gradientColors,
+                colors: gradientColors,
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -1188,11 +1117,11 @@ struct SelfTestCard: View {
                 HStack(alignment: .top) {
                     ZStack {
                         RoundedRectangle(cornerRadius: Radius.sm)
-                            .fill(item.iconBg)
+                            .fill(Color(hex: item.iconBg))
                             .frame(width: 44, height: 44)
                         Image(systemName: item.icon)
                             .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(item.iconFg)
+                            .foregroundStyle(Color(hex: item.iconFg))
                     }
                     Spacer()
                     HStack(spacing: Spacing.xs) {
@@ -1227,7 +1156,7 @@ struct SelfTestCard: View {
                         Image(systemName: "arrow.right")
                             .font(.system(size: 10, weight: .bold))
                     }
-                    .foregroundStyle(item.gradientColors[0])
+                    .foregroundStyle(gradientColors[0])
                     .padding(.horizontal, Spacing.md)
                     .padding(.vertical, Spacing.sm)
                     .background(.white, in: Capsule())
@@ -1884,15 +1813,30 @@ struct NewSessionSheet: View {
             } else {
                 Button {
                     Task {
+                        let modeStr: String
+                        switch sessionMode {
+                        case .chat:  modeStr = "chat"
+                        case .voice: modeStr = "voice"
+                        case .video: modeStr = "video"
+                        }
                         let modeTitle: String
                         switch sessionMode {
                         case .chat:  modeTitle = "Chat Session"
                         case .voice: modeTitle = "Voice Call"
                         case .video: modeTitle = "Video Session"
                         }
-                        let topicList = selectedTopics.prefix(3).map(\.title).joined(separator: ", ")
-                        let title = topicList.isEmpty ? modeTitle : "\(modeTitle) · \(topicList)"
-                        if let session = await vm.createSession(title: title, moodBefore: 5) {
+                        let topicTitles = selectedTopics.map(\.title)
+                        let topicList   = topicTitles.prefix(3).joined(separator: ", ")
+                        let title       = topicList.isEmpty ? modeTitle : "\(modeTitle) · \(topicList)"
+                        let iso8601     = ISO8601DateFormatter()
+                        if let session = await vm.createSession(
+                            title:       title,
+                            moodBefore:  nil,
+                            mode:        modeStr,
+                            expertType:  expertChoice == .diane ? "diane" : "manual",
+                            topics:      topicTitles.isEmpty ? nil : topicTitles,
+                            scheduledAt: iso8601.string(from: selectedDate)
+                        ) {
                             pendingSession = session
                             dismiss()
                         }

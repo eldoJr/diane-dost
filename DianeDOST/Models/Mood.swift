@@ -15,8 +15,11 @@ struct MoodLog: Codable, Identifiable {
 }
 
 struct MoodTrend: Codable {
-    let average: Double?   // null when no mood logs exist yet
+    let average: Double?
     let days: Int
+    let streak: Int
+    let best: Int?
+    let total: Int
 }
 
 struct MoodHistoryResponse: Codable {

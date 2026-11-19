@@ -2,6 +2,7 @@ import Foundation
 
 struct Insight: Codable, Identifiable {
     let id: String
+    let sessionId: String?
     let type: InsightType
     let content: String
     let confidence: Double
@@ -10,7 +11,8 @@ struct Insight: Codable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, type, content, confidence
-        case isRead = "is_read"
+        case sessionId = "session_id"
+        case isRead    = "is_read"
         case createdAt = "created_at"
     }
 }

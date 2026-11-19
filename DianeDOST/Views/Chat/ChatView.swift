@@ -23,10 +23,6 @@ struct ChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: Spacing.sm) {
-                        if vm.messages.isEmpty {
-                            WelcomePrompt()
-                                .padding(.top, Spacing.xxl)
-                        }
                         ForEach(vm.messages) { msg in
                             ChatBubble(message: msg, onStreamDone: { vm.finishStreaming(id: msg.id) })
                                 .id(msg.id)
@@ -63,6 +59,35 @@ struct ChatView: View {
             if isActive {
                 VStack(spacing: 0) {
                     Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
+                    if !vm.quickReplies.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Spacing.xs) {
+                                ForEach(vm.quickReplies, id: \.self) { reply in
+                                    Button {
+                                        inputText = reply
+                                        let content = reply
+                                        inputText = ""
+                                        Task { await vm.send(content: content) }
+                                    } label: {
+                                        Text(reply)
+                                            .font(.dianeCaption)
+                                            .foregroundStyle(Color.dianePrimary)
+                                            .padding(.horizontal, Spacing.md)
+                                            .padding(.vertical, Spacing.sm)
+                                            .background(
+                                                Capsule()
+                                                    .fill(Color.dianePrimary.opacity(0.08))
+                                                    .overlay(Capsule().strokeBorder(Color.dianePrimary.opacity(0.25), lineWidth: 1))
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal, Spacing.md)
+                            .padding(.vertical, Spacing.sm)
+                        }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                     InputBar(text: $inputText, isFocused: $inputFocused) {
                         let content = inputText.trimmingCharacters(in: .whitespaces)
                         guard !content.isEmpty else { return }
@@ -73,6 +98,7 @@ struct ChatView: View {
                     .padding(.vertical, Spacing.sm)
                     .background(Color.dianeChrome)
                 }
+                .animation(Motion.smooth, value: vm.quickReplies.isEmpty)
             }
         }
         .navigationBarBackButtonHidden(true)
@@ -144,28 +170,6 @@ struct ChatView: View {
         } message: {
             Text(vm.errorMessage ?? "")
         }
-    }
-}
-
-// MARK: - Welcome Prompt
-
-struct WelcomePrompt: View {
-    var body: some View {
-        VStack(spacing: Spacing.md) {
-            DianeAvatar(size: 56)
-                .shadow(color: Color.dianePrimary.opacity(0.20), radius: 16)
-
-            VStack(spacing: Spacing.xs) {
-                Text("Hi, I'm Diane")
-                    .font(.dianeSubhead)
-                    .foregroundStyle(Color.dianeTextPrimary)
-                Text("I'm here to listen. What's on your mind?")
-                    .font(.dianeBodySmall)
-                    .foregroundStyle(Color.dianeTextSecondary)
-                    .multilineTextAlignment(.center)
-            }
-        }
-        .padding(.horizontal, Spacing.xxl)
     }
 }
 

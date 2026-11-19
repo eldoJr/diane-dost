@@ -136,8 +136,10 @@ struct SessionListView: View {
                 titleVisibility: .visible
             ) {
                 Button("Delete", role: .destructive) {
-                    vm.sessions.removeAll { selectedIDs.contains($0.id) }
-                    exitEditMode()
+                    Task {
+                        for id in selectedIDs { await vm.deleteSession(id: id) }
+                        exitEditMode()
+                    }
                 }
                 Button("Cancel", role: .cancel) { pendingAction = nil }
             } message: { Text("This action cannot be undone.") }
@@ -147,15 +149,10 @@ struct SessionListView: View {
                 titleVisibility: .visible
             ) {
                 Button("Archive") {
-                    vm.sessions = vm.sessions.map { s in
-                        guard selectedIDs.contains(s.id) else { return s }
-                        return Session(id: s.id, userId: s.userId, title: s.title,
-                                       status: .archived, moodBefore: s.moodBefore,
-                                       moodAfter: s.moodAfter, summary: s.summary,
-                                       startedAt: s.startedAt, endedAt: s.endedAt,
-                                       createdAt: s.createdAt)
+                    Task {
+                        for id in selectedIDs { await vm.archiveSession(id: id) }
+                        exitEditMode()
                     }
-                    exitEditMode()
                 }
                 Button("Cancel", role: .cancel) { pendingAction = nil }
             }
@@ -300,22 +297,11 @@ struct SessionListView: View {
                     .buttonStyle(.plain)
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
-                            withAnimation(Motion.smooth) {
-                                vm.sessions.removeAll { $0.id == session.id }
-                            }
+                            Task { await vm.deleteSession(id: session.id) }
                         } label: { Label("Delete", systemImage: "trash.fill") }
 
                         Button {
-                            withAnimation(Motion.smooth) {
-                                vm.sessions = vm.sessions.map { s in
-                                    guard s.id == session.id else { return s }
-                                    return Session(id: s.id, userId: s.userId, title: s.title,
-                                                   status: .archived, moodBefore: s.moodBefore,
-                                                   moodAfter: s.moodAfter, summary: s.summary,
-                                                   startedAt: s.startedAt, endedAt: s.endedAt,
-                                                   createdAt: s.createdAt)
-                                }
-                            }
+                            Task { await vm.archiveSession(id: session.id) }
                         } label: { Label("Archive", systemImage: "archivebox.fill") }
                         .tint(Color.dianeTextSecondary)
                     }
@@ -437,7 +423,7 @@ struct SessionRowItem: View {
     var isSelected: Bool = false
 
     // Simulated message count — replace with real data when available
-    private var messageCount: Int { Int.random(in: 1...24) }
+    private var messageCount: Int { session.messageCount ?? 0 }
 
     private var isActive: Bool { session.status == .active }
 

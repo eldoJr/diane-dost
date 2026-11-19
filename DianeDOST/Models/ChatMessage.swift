@@ -31,3 +31,15 @@ struct ChatResponse: Codable {
 struct EndSessionResponse: Codable {
     let summary: String
 }
+
+struct SessionStartResponse: Codable {
+    let openingMessage: String
+    let detectedCategory: String?
+    let quickReplies: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case openingMessage  = "opening_message"
+        case detectedCategory = "detected_category"
+        case quickReplies    = "quick_replies"
+    }
+}

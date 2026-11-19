@@ -20,13 +20,13 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
-    func createSession(title: String?, moodBefore: Int?) async -> Session? {
+    func createSession(title: String?, moodBefore: Int?, mode: String? = nil, expertType: String? = nil, topics: [String]? = nil, scheduledAt: String? = nil) async -> Session? {
         isLoading = true
         defer { isLoading = false }
         do {
             let session: Session = try await api.request(
                 .createSession,
-                body: CreateSessionRequest(title: title, moodBefore: moodBefore)
+                body: CreateSessionRequest(title: title, moodBefore: moodBefore, mode: mode, expertType: expertType, topics: topics, scheduledAt: scheduledAt)
             )
             sessions.insert(session, at: 0)
             return session
@@ -40,6 +40,17 @@ final class SessionViewModel: ObservableObject {
         do {
             try await api.requestVoid(.deleteSession(id: id))
             sessions.removeAll { $0.id == id }
+        } catch {
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    func archiveSession(id: String) async {
+        do {
+            let updated: Session = try await api.request(.archiveSession(id: id))
+            if let idx = sessions.firstIndex(where: { $0.id == id }) {
+                sessions[idx] = updated
+            }
         } catch {
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }

@@ -10,6 +10,7 @@ private struct HistoryMessage: Decodable {
 @MainActor
 final class ChatViewModel: ObservableObject {
     @Published var messages: [ChatMessage] = []
+    @Published var quickReplies: [String] = []
     @Published var isTyping = false
     @Published var isLoadingHistory = false
     @Published var errorMessage: String?
@@ -20,36 +21,49 @@ final class ChatViewModel: ObservableObject {
 
     init(session: Session) {
         self.session = session
-        Task { await loadHistory() }
+        Task { await loadHistoryThenStart() }
     }
 
-    func loadHistory() async {
+    func loadHistoryThenStart() async {
         isLoadingHistory = true
         defer { isLoadingHistory = false }
         do {
             let history: [HistoryMessage] = try await api.request(.chatHistory(sessionId: session.id))
             messages = history.map {
-                ChatMessage(
-                    content: $0.content,
-                    role: $0.role == "user" ? .user : .assistant,
-                    isStreaming: false
-                )
+                ChatMessage(content: $0.content, role: $0.role == "user" ? .user : .assistant)
+            }
+            if messages.isEmpty {
+                await startSession()
             }
         } catch {
-            // Non-fatal — start with empty chat if history fails
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            if messages.isEmpty { await startSession() }
+        }
+    }
+
+    private func startSession() async {
+        isTyping = true
+        do {
+            let result: SessionStartResponse = try await api.request(.startSession(sessionId: session.id))
+            isTyping = false
+            quickReplies = result.quickReplies
+            messages.append(ChatMessage(content: result.openingMessage, role: .assistant, isStreaming: true))
+        } catch {
+            isTyping = false
+            // Non-fatal — fall back to empty state
         }
     }
 
     func refresh() {
         messages.removeAll()
+        quickReplies.removeAll()
         errorMessage = nil
-        Task { await loadHistory() }
+        Task { await loadHistoryThenStart() }
     }
 
     func send(content: String) async {
         guard !content.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-
+        quickReplies.removeAll()
         let userMsg = ChatMessage(content: content, role: .user)
         messages.append(userMsg)
         isTyping = true

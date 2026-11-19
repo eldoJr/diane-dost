@@ -155,11 +155,11 @@ private struct MoodHeroCard: View {
 
             // ── Stats row ──────────────────────────────────────────────
             HStack(spacing: 0) {
-                statCell(label: "Logs", value: trend != nil ? "\(trend!.days)" : "0")
+                statCell(label: "Logs", value: trend != nil ? "\(trend!.total)" : "0")
                 dividerLine
-                statCell(label: "Streak", value: "–")
+                statCell(label: "Streak", value: trend != nil ? "\(trend!.streak)d" : "0d")
                 dividerLine
-                statCell(label: "Best", value: "–")
+                statCell(label: "Best", value: trend?.best != nil ? "\(trend!.best!)/10" : "–")
             }
             .padding(.vertical, Spacing.md)
         }
@@ -429,6 +429,7 @@ struct MoodLogRow: View {
 
 struct LogMoodSheet: View {
     @ObservedObject var vm: MoodViewModel
+    var initialScore: Int = 5
     @Environment(\.dismiss) var dismiss
 
     @State private var score: Int = 5
@@ -620,6 +621,7 @@ struct LogMoodSheet: View {
                     }
                 }
             }
+            .onAppear { score = initialScore }
             .navigationTitle("How are you feeling?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
