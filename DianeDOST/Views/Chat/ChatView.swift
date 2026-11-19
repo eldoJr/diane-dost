@@ -16,6 +16,45 @@ struct ChatView: View {
 
     private var isActive: Bool { session.status == .active && !vm.sessionEnded }
 
+    @ViewBuilder
+    private func chatErrorState(message: String) -> some View {
+        VStack(spacing: Spacing.lg) {
+            ZStack {
+                Circle().fill(Color.dianeError.opacity(0.10)).frame(width: 64, height: 64)
+                Image(systemName: "wifi.exclamationmark")
+                    .font(.system(size: 26, weight: .medium))
+                    .foregroundStyle(Color.dianeError)
+            }
+            VStack(spacing: Spacing.xs) {
+                Text("Couldn't connect to Diane")
+                    .font(.dianeSubhead)
+                    .foregroundStyle(Color.dianeTextPrimary)
+                Text(message)
+                    .font(.dianeCaption)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            Button {
+                vm.errorMessage = nil
+                vm.refresh()
+            } label: {
+                HStack(spacing: Spacing.xs) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text("Try Again")
+                        .font(.dianeLabel)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, Spacing.xl)
+                .padding(.vertical, Spacing.sm)
+                .background(LinearGradient.dianePrimary, in: Capsule())
+                .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     var body: some View {
         ZStack {
             LinearGradient.dianeBackground.ignoresSafeArea()
@@ -36,6 +75,13 @@ struct ChatView: View {
                                     insertion: .scale(scale: 0.88, anchor: .bottomLeading).combined(with: .opacity),
                                     removal: .opacity
                                 ))
+                        }
+                        if vm.messages.isEmpty && !vm.isTyping && !vm.isLoadingHistory,
+                           let error = vm.errorMessage {
+                            chatErrorState(message: error)
+                                .padding(.horizontal, Spacing.lg)
+                                .padding(.top, Spacing.xxl)
+                                .id("error")
                         }
                     }
                     .padding(.vertical, Spacing.md)
@@ -165,7 +211,10 @@ struct ChatView: View {
         .sheet(isPresented: $showCloseSheet) {
             CloseSessionSheet(sessionId: session.id, onDone: { dismiss() })
         }
-        .alert("Error", isPresented: .constant(vm.errorMessage != nil)) {
+        .alert("Error", isPresented: Binding(
+            get: { vm.errorMessage != nil && !vm.messages.isEmpty },
+            set: { if !$0 { vm.errorMessage = nil } }
+        )) {
             Button("OK") { vm.errorMessage = nil }
         } message: {
             Text(vm.errorMessage ?? "")

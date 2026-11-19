@@ -36,7 +36,7 @@ final class ChatViewModel: ObservableObject {
                 await startSession()
             }
         } catch {
-            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
+            // History fetch failed — still try to start if no messages yet
             if messages.isEmpty { await startSession() }
         }
     }
@@ -50,7 +50,7 @@ final class ChatViewModel: ObservableObject {
             messages.append(ChatMessage(content: result.openingMessage, role: .assistant, isStreaming: true))
         } catch {
             isTyping = false
-            // Non-fatal — fall back to empty state
+            errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
     }
 

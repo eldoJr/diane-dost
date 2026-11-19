@@ -113,8 +113,10 @@ enum Endpoint {
              .conflictMediator, .guidedJournaler, .valuesClarifier,
              .sleepHygienePlanner, .crisisEscalator:
             return "POST"
-        case .startSession, .closeSession, .archiveSession, .markInsightRead:
+        case .closeSession, .archiveSession, .markInsightRead:
             return "PATCH"
+        case .startSession:
+            return "POST"
         case .deleteSession:
             return "DELETE"
         default:

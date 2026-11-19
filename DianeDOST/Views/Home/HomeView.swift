@@ -1731,17 +1731,16 @@ struct NewSessionSheet: View {
                 subtitle: "Choose when you'd like your session to begin"
             )
 
-            VStack(spacing: 0) {
-                DatePicker(
-                    "",
-                    selection: $selectedDate,
-                    in: Date()...,
-                    displayedComponents: [.date, .hourAndMinute]
-                )
-                .datePickerStyle(.graphical)
-                .tint(Color.dianePrimary)
-                .padding(.horizontal, Spacing.sm)
-            }
+            DatePicker(
+                "",
+                selection: $selectedDate,
+                in: Date()...,
+                displayedComponents: [.date, .hourAndMinute]
+            )
+            .datePickerStyle(.graphical)
+            .tint(Color.dianePrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Spacing.sm)
             .background(
                 RoundedRectangle(cornerRadius: Radius.lg)
                     .fill(Color.dianeSurface)
