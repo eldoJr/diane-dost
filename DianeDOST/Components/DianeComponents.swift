@@ -193,11 +193,11 @@ struct DianeHamburger: View {
 // ─────────────────────────────────────────────
 // MARK: - DianeTopBar
 // Fixed header pinned via .safeAreaInset(edge: .top).
-// "DianeDOST" wordmark left — hamburger right.
+// "Wayfinder" wordmark left — hamburger right.
 // Background: surface0 (deepest chrome) + 1px border-container bottom rule.
 // ─────────────────────────────────────────────
 struct DianeTopBar: View {
-    var title: String = "DianeDOST"
+    var title: String = "Wayfinder"
     var trailingItem: AnyView? = nil
     @Environment(\.showSidebar) private var showSidebar
 
@@ -292,9 +292,8 @@ struct DianeSidebar: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 72, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: Radius.lg))
                     .dianeElevation(Elevation.mid)
-                Text("DianeDOST")
+                Text("Wayfinder")
                     .font(.dianeLabel)
                     .foregroundStyle(Color.dianeTextSecondary)
                     .tracking(1.5)

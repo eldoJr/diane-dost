@@ -148,8 +148,8 @@ struct InsightsView: View {
                     .font(.dianeSubhead)
                     .foregroundStyle(Color.dianeTextPrimary)
                 Text(selectedType == nil
-                     ? "DIANE analyses your sessions and mood logs\nto surface personalised insights over time."
-                     : "No insights of this type have been generated yet.\nKeep engaging with DIANE to unlock more.")
+                     ? "Diane analyses your sessions and mood logs\nto surface personalised insights over time."
+                     : "No insights of this type have been generated yet.\nKeep engaging with Diane to unlock more.")
                     .font(.dianeCaption)
                     .foregroundStyle(Color.dianeTextSecondary)
                     .multilineTextAlignment(.center)
@@ -542,11 +542,11 @@ extension InsightType: CaseIterable {
     var explanationText: String {
         switch self {
         case .pattern:
-            return "DIANE detected a recurring behavioural or emotional pattern across your recent sessions. Understanding this pattern can help you make more intentional choices."
+            return "Diane detected a recurring behavioural or emotional pattern across your recent sessions. Understanding this pattern can help you make more intentional choices."
         case .recommendation:
-            return "Based on your progress and session history, DIANE is suggesting a specific action or practice that may support your mental wellness goals."
+            return "Based on your progress and session history, Diane is suggesting a specific action or practice that may support your mental wellness goals."
         case .warning:
-            return "DIANE has identified something that may need your attention. This is not a diagnosis — it's a prompt to reflect or speak with a professional if needed."
+            return "Diane has identified something that may need your attention. This is not a diagnosis — it's a prompt to reflect or speak with a professional if needed."
         case .milestone:
             return "You've reached a meaningful point in your wellness journey. Milestones reflect consistent effort and positive growth over time."
         }

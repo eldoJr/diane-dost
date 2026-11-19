@@ -391,7 +391,7 @@ struct SessionListView: View {
                 Text(searchText.isEmpty ? "No sessions yet" : "No results found")
                     .font(.dianeSubhead).foregroundStyle(Color.dianeTextPrimary)
                 Text(searchText.isEmpty
-                     ? "Start a conversation with DIANE\nto begin your wellness journey"
+                     ? "Start a conversation with Diane\nto begin your wellness journey"
                      : "Try a different search term")
                     .font(.dianeCaption).foregroundStyle(Color.dianeTextSecondary)
                     .multilineTextAlignment(.center)
@@ -442,7 +442,7 @@ struct SessionRowItem: View {
 
     private var lastMessage: String {
         if let summary = session.summary, !summary.isEmpty { return summary }
-        return "Tap to continue your session with DIANE"
+        return "Tap to continue your session with Diane"
     }
 
     var body: some View {
@@ -495,7 +495,7 @@ struct SessionRowItem: View {
 
                 // Top row: title + time
                 HStack(alignment: .firstTextBaseline) {
-                    Text(session.title ?? "DIANE Session")
+                    Text(session.title ?? "Diane Session")
                         .font(.dianeSubhead)
                         .foregroundStyle(Color.dianeTextPrimary)
                         .lineLimit(1)

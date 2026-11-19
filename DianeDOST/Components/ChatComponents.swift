@@ -11,10 +11,8 @@ struct DianeAvatar: View {
     var body: some View {
         Image(scheme == "dark" ? "logo-b" : "logo-w")
             .resizable()
-            .scaledToFill()
+            .scaledToFit()
             .frame(width: size, height: size)
-            .clipShape(Circle())
-            .overlay(Circle().strokeBorder(Color.dianeBorder, lineWidth: 1))
     }
 }
 
@@ -188,7 +186,7 @@ struct StreamingText: View {
 // ─────────────────────────────────────────────
 // MARK: - ChatBubble
 // User: pill, right-aligned, primary gradient
-// DIANE: flat leading corner, surface bg
+// Diane: flat leading corner, surface bg
 // ─────────────────────────────────────────────
 struct ChatBubble: View {
     let message: ChatMessage
@@ -312,7 +310,7 @@ struct InputBar: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: Spacing.sm) {
             // Text field — starts single-line, grows up to ~5 lines
-            TextField("Message Diane…", text: $text, axis: .vertical)
+            TextField("Message Wayfinder…", text: $text, axis: .vertical)
                 .font(.dianeBody)
                 .foregroundStyle(Color.dianeTextPrimary)
                 .lineLimit(1...5)

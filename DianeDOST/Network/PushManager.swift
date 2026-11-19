@@ -28,7 +28,7 @@ final class LocalNotificationManager: NSObject, UNUserNotificationCenterDelegate
 
         let content = UNMutableNotificationContent()
         content.title = "⏰ Session starting soon"
-        content.body  = "\"\(session.title ?? "DIANE Session")\" begins in 15 minutes. Tap to join."
+        content.body  = "\"\(session.title ?? "Diane Session")\" begins in 15 minutes. Tap to join."
         content.sound = .default
         content.userInfo = ["sessionId": session.id]
 

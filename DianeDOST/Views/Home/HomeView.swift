@@ -190,11 +190,11 @@ struct HomeView: View {
                     .padding(.horizontal, Spacing.lg)
                     .padding(.top, Spacing.md)
 
-                    // ── Talk to DIANE CTA ──────────────────────────────
+                    // ── Talk to Diane CTA ──────────────────────────────
                     Button { showNewSession = true } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: Spacing.xs) {
-                                Text("Talk to DIANE")
+                                Text("Talk to Diane")
                                     .font(.dianeHeadline)
                                     .foregroundStyle(.white)
                                 Text("Start a new therapy session")
@@ -286,7 +286,7 @@ struct HomeView: View {
                 Text("No upcoming sessions")
                     .font(.dianeSubhead)
                     .foregroundStyle(Color.dianeTextSecondary)
-                Text("Tap 'Talk to DIANE' to schedule one")
+                Text("Tap 'Talk to Diane' to schedule one")
                     .font(.dianeCaption)
                     .foregroundStyle(Color.dianeTextPlaceholder)
             }
@@ -398,7 +398,7 @@ struct UpcomingSessionCard: View {
                 .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(session.title ?? "DIANE AI Session")
+                    Text(session.title ?? "Diane AI Session")
                         .font(.dianeSubhead)
                         .foregroundStyle(Color.dianeTextPrimary)
                         .lineLimit(1)
@@ -446,7 +446,7 @@ struct UpcomingSessionCard: View {
                     .overlay(Circle().strokeBorder(Color.dianeBorder, lineWidth: 1))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("DIANE AI")
+                    Text("Diane AI")
                         .font(.dianeLabel)
                         .foregroundStyle(Color.dianeTextPrimary)
                     Text("AI Therapy Session")
@@ -1538,7 +1538,7 @@ struct NewSessionSheet: View {
                             .foregroundStyle(.white)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Let DIANE Choose")
+                        Text("Let Diane Choose")
                             .font(.dianeSubhead)
                             .foregroundStyle(.white)
                         Text("AI-matched to your needs")
