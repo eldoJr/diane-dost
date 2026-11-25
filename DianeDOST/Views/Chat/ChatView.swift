@@ -6,6 +6,7 @@ struct ChatView: View {
     @State private var inputText = ""
     @State private var showEndConfirm = false
     @State private var showCloseSheet = false
+    @State private var showGuideSheet = false
     @FocusState private var inputFocused: Bool
     @Environment(\.dismiss) var dismiss
 
@@ -76,6 +77,12 @@ struct ChatView: View {
                                     removal: .opacity
                                 ))
                         }
+                        if vm.isCrisis {
+                            CrisisBanner()
+                                .padding(.horizontal, Spacing.md)
+                                .id("crisis")
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
                         if vm.messages.isEmpty && !vm.isTyping && !vm.isLoadingHistory,
                            let error = vm.errorMessage {
                             chatErrorState(message: error)
@@ -96,7 +103,9 @@ struct ChatView: View {
                 }
                 .onChange(of: vm.isTyping) {
                     if vm.isTyping {
-                        withAnimation(Motion.smooth) { proxy.scrollTo("typing", anchor: .bottom) }
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.75)) {
+                            proxy.scrollTo("typing", anchor: .bottom)
+                        }
                     }
                 }
             }
@@ -105,6 +114,12 @@ struct ChatView: View {
             if isActive {
                 VStack(spacing: 0) {
                     Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
+                    if let guide = vm.latestGuide {
+                        GuideCard(guide: guide) { showGuideSheet = true }
+                            .padding(.horizontal, Spacing.md)
+                            .padding(.top, Spacing.sm)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                     if !vm.quickReplies.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: Spacing.xs) {
@@ -151,50 +166,40 @@ struct ChatView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Menu {
-                    Button(action: { dismiss() }) {
-                        Label("Back", systemImage: "chevron.left")
-                    }
-                    if isActive {
-                        Divider()
-                        Button(role: .destructive, action: { showEndConfirm = true }) {
-                            Label("End Session", systemImage: "stop.circle")
-                        }
-                    }
-                } label: {
-                    HStack(spacing: Spacing.sm) {
-                        ZStack(alignment: .bottomTrailing) {
-                            DianeAvatar(size: 32)
-                            if isActive {
-                                Circle()
-                                    .fill(Color.dianeSuccess)
-                                    .frame(width: 9, height: 9)
-                                    .overlay(Circle().strokeBorder(Color.dianeChrome, lineWidth: 1.5))
-                            }
-                        }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Diane")
-                                .font(.dianeSubhead)
-                                .foregroundStyle(Color.dianeTextPrimary)
-                            Text(isActive ? "Active now" : (session.title ?? "Session"))
-                                .font(.dianeCaption)
-                                .foregroundStyle(isActive ? Color.dianeSuccess : Color.dianeTextSecondary)
-                                .lineLimit(1)
-                        }
-                    }
+                Button(action: { dismiss() }) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.dianeTextPrimary)
                 }
-                .menuStyle(.button)
                 .buttonStyle(.plain)
             }
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .principal) {
+                ZStack(alignment: .bottomTrailing) {
+                    DianeAvatar(size: 36)
+                        .clipShape(Circle())
+                    if isActive {
+                        Circle()
+                            .fill(Color.dianeSuccess)
+                            .frame(width: 10, height: 10)
+                            .overlay(Circle().strokeBorder(Color.dianeChrome, lineWidth: 1.5))
+                    }
+                }
+            }
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
                 Button(action: { vm.refresh() }) {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.dianeTextSecondary)
-                        .frame(width: 32, height: 32)
-                        .overlay(Circle().strokeBorder(Color.dianeBorder, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
+                if isActive {
+                    Button(action: { showEndConfirm = true }) {
+                        Image(systemName: "square.and.arrow.down")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.dianeTextSecondary)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
         .toolbarBackground(Color.dianeChrome, for: .navigationBar)
@@ -210,6 +215,11 @@ struct ChatView: View {
         }
         .sheet(isPresented: $showCloseSheet) {
             CloseSessionSheet(sessionId: session.id, onDone: { dismiss() })
+        }
+        .sheet(isPresented: $showGuideSheet) {
+            if let guide = vm.latestGuide {
+                GuideDetailSheet(guide: guide)
+            }
         }
         .alert("Error", isPresented: Binding(
             get: { vm.errorMessage != nil && !vm.messages.isEmpty },

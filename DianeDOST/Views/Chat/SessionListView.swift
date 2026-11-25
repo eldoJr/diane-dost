@@ -7,6 +7,7 @@ struct SessionListView: View {
     @State private var showNewSession = false
     @State private var activeSession: Session?
 
+    @State private var scheduledSession: Session? = nil
     @State private var isEditing = false
     @State private var selectedIDs: Set<String> = []
     @State private var pendingAction: BulkAction? = nil
@@ -127,7 +128,20 @@ struct SessionListView: View {
             }
             .navigationDestination(for: Session.self) { ChatView(session: $0) }
             .sheet(isPresented: $showNewSession) {
-                NewSessionSheet { session in activeSession = session }
+                NewSessionSheet { session in
+                    if session.status == .active {
+                        activeSession = session
+                    }
+                }
+            }
+            .sheet(item: $scheduledSession) { session in
+                ScheduledSessionSheet(session: session, vm: vm) {
+                    activeSession = $0
+                    scheduledSession = nil
+                } onDismiss: {
+                    scheduledSession = nil
+                    Task { await vm.fetchSessions(status: selectedStatus) }
+                }
             }
             .navigationDestination(item: $activeSession) { ChatView(session: $0) }
             .confirmationDialog(
@@ -290,6 +304,22 @@ struct SessionListView: View {
                 if isEditing {
                     SessionRowItem(session: session, isSelected: isSelected)
                         .onTapGesture { toggleSelect(session.id) }
+                } else if session.status == .scheduled {
+                    Button {
+                        scheduledSession = session
+                    } label: {
+                        SessionRowItem(session: session, isSelected: false)
+                    }
+                    .buttonStyle(.plain)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) {
+                            Task { await vm.deleteSession(id: session.id) }
+                        } label: { Label("Delete", systemImage: "trash.fill") }
+                        Button {
+                            scheduledSession = session
+                        } label: { Label("Reschedule", systemImage: "calendar.badge.clock") }
+                        .tint(Color.dianeWarning)
+                    }
                 } else {
                     NavigationLink(value: session) {
                         SessionRowItem(session: session, isSelected: false)
@@ -429,14 +459,15 @@ struct SessionRowItem: View {
 
     private var timeString: String {
         let cal = Calendar.current
-        if cal.isDateInToday(session.startedAt) {
+        let date = session.status == .scheduled ? (session.scheduledAt ?? session.startedAt) : session.startedAt
+        if cal.isDateInToday(date) {
             let f = DateFormatter(); f.dateFormat = "h:mm a"
-            return f.string(from: session.startedAt)
-        } else if cal.isDateInYesterday(session.startedAt) {
+            return f.string(from: date)
+        } else if cal.isDateInYesterday(date) {
             return "Yesterday"
         } else {
             let f = DateFormatter(); f.dateFormat = "MMM d"
-            return f.string(from: session.startedAt)
+            return f.string(from: date)
         }
     }
 
@@ -593,3 +624,268 @@ struct SessionRowSkeleton: View {
 // Alias kept for any remaining HomeView references
 typealias SessionRowView = SessionRowItem
 typealias SessionRowCard = SessionRowItem
+
+// MARK: - Scheduled Session Sheet
+
+struct ScheduledSessionSheet: View {
+    let session: Session
+    let vm: SessionViewModel
+    let onBegin: (Session) -> Void
+    let onDismiss: () -> Void
+
+    @State private var showReschedule = false
+    @State private var newDate = Date()
+    @State private var isLoading = false
+    @Environment(\.dismiss) private var dismiss
+
+    private var scheduledDate: Date { session.scheduledAt ?? session.startedAt }
+
+    private var formattedDate: String {
+        let f = DateFormatter()
+        f.dateStyle = .full
+        f.timeStyle = .short
+        return f.string(from: scheduledDate)
+    }
+
+    private var countdown: String {
+        let diff = scheduledDate.timeIntervalSinceNow
+        guard diff > 0 else { return "Ready to begin" }
+        let h = Int(diff) / 3600
+        let m = (Int(diff) % 3600) / 60
+        if h > 0 { return "In \(h)h \(m)m" }
+        return "In \(m) min"
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                LinearGradient.dianeBackground.ignoresSafeArea()
+
+                VStack(spacing: Spacing.xl) {
+
+                    // ── Hero ──────────────────────────────────────────
+                    VStack(spacing: Spacing.md) {
+                        ZStack {
+                            Circle()
+                                .fill(Color.dianeWarning.opacity(0.12))
+                                .frame(width: 72, height: 72)
+                            Image(systemName: "calendar.badge.clock")
+                                .font(.system(size: 28, weight: .semibold))
+                                .foregroundStyle(Color.dianeWarning)
+                        }
+                        VStack(spacing: 4) {
+                            Text(session.title ?? "Scheduled Session")
+                                .font(.dianeSubhead)
+                                .foregroundStyle(Color.dianeTextPrimary)
+                                .multilineTextAlignment(.center)
+                            Text(countdown)
+                                .font(.dianeLabel)
+                                .foregroundStyle(Color.dianeWarning)
+                                .padding(.horizontal, Spacing.md)
+                                .padding(.vertical, Spacing.xs)
+                                .background(Color.dianeWarning.opacity(0.12), in: Capsule())
+                        }
+                    }
+                    .padding(.top, Spacing.lg)
+
+                    // ── Info card ─────────────────────────────────────
+                    VStack(spacing: 0) {
+                        infoRow(icon: "calendar", label: "Scheduled for", value: formattedDate)
+                        Divider().padding(.leading, 44)
+                        if let mode = session.mode {
+                            infoRow(icon: "bubble.left.and.bubble.right", label: "Mode", value: mode.capitalized)
+                            Divider().padding(.leading, 44)
+                        }
+                        if let topics = session.topics, !topics.isEmpty {
+                            infoRow(icon: "tag", label: "Topics", value: topics.prefix(3).joined(separator: ", "))
+                        }
+                    }
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.lg)
+                            .fill(Color.dianeSurface)
+                            .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                                .strokeBorder(Color.dianeBorder, lineWidth: 1))
+                    )
+                    .padding(.horizontal, Spacing.lg)
+
+                    // ── Reschedule date picker ─────────────────────────
+                    if showReschedule {
+                        VStack(spacing: Spacing.sm) {
+                            DatePicker(
+                                "",
+                                selection: $newDate,
+                                in: Date()...,
+                                displayedComponents: [.date, .hourAndMinute]
+                            )
+                            .datePickerStyle(.graphical)
+                            .tint(Color.dianePrimary)
+                            .padding(.horizontal, Spacing.sm)
+                            .background(
+                                RoundedRectangle(cornerRadius: Radius.lg)
+                                    .fill(Color.dianeSurface)
+                                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
+                            )
+                            .padding(.horizontal, Spacing.lg)
+
+                            Button {
+                                Task {
+                                    isLoading = true
+                                    await vm.rescheduleSession(id: session.id, scheduledAt: newDate)
+                                    isLoading = false
+                                    showReschedule = false
+                                    onDismiss()
+                                    dismiss()
+                                }
+                            } label: {
+                                ZStack {
+                                    if isLoading {
+                                        ProgressView().tint(.white)
+                                    } else {
+                                        HStack(spacing: Spacing.xs) {
+                                            Image(systemName: "calendar.badge.checkmark")
+                                                .font(.system(size: 12, weight: .bold))
+                                            Text("Confirm Reschedule")
+                                                .font(.dianeLabel)
+                                        }
+                                        .foregroundStyle(.white)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, Spacing.sm)
+                                .background(
+                                    LinearGradient(
+                                        colors: [Color(hex: "C98A1A"), Color(hex: "E0A830")],
+                                        startPoint: .topLeading, endPoint: .bottomTrailing
+                                    ),
+                                    in: RoundedRectangle(cornerRadius: Radius.md)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isLoading)
+                            .padding(.horizontal, Spacing.lg)
+                        }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+
+                    Spacer()
+
+                    // ── Actions ───────────────────────────────────────
+                    VStack(spacing: Spacing.sm) {
+                        // Begin Now — activates the session via /start
+                        Button {
+                            onBegin(session)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: Spacing.xs) {
+                                Image(systemName: "bolt.fill")
+                                    .font(.system(size: 12, weight: .bold))
+                                Text("Begin Now")
+                                    .font(.dianeLabel)
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, Spacing.md)
+                            .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
+                            .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
+                        }
+                        .buttonStyle(.plain)
+
+                        HStack(spacing: Spacing.sm) {
+                            // Reschedule
+                            Button {
+                                withAnimation(Motion.smooth) {
+                                    newDate = scheduledDate
+                                    showReschedule.toggle()
+                                }
+                            } label: {
+                                HStack(spacing: Spacing.xs) {
+                                    Image(systemName: "calendar.badge.clock")
+                                        .font(.system(size: 12, weight: .semibold))
+                                    Text(showReschedule ? "Cancel" : "Reschedule")
+                                        .font(.dianeLabel)
+                                }
+                                .foregroundStyle(Color.dianeWarning)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, Spacing.md)
+                                .background(
+                                    RoundedRectangle(cornerRadius: Radius.md)
+                                        .fill(Color.dianeWarning.opacity(0.08))
+                                        .overlay(RoundedRectangle(cornerRadius: Radius.md)
+                                            .strokeBorder(Color.dianeWarning.opacity(0.30), lineWidth: 1))
+                                )
+                            }
+                            .buttonStyle(.plain)
+
+                            // Cancel session
+                            Button {
+                                Task {
+                                    isLoading = true
+                                    await vm.cancelSession(id: session.id)
+                                    isLoading = false
+                                    onDismiss()
+                                    dismiss()
+                                }
+                            } label: {
+                                HStack(spacing: Spacing.xs) {
+                                    Image(systemName: "xmark.circle")
+                                        .font(.system(size: 12, weight: .semibold))
+                                    Text("Cancel")
+                                        .font(.dianeLabel)
+                                }
+                                .foregroundStyle(Color.dianeError)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, Spacing.md)
+                                .background(
+                                    RoundedRectangle(cornerRadius: Radius.md)
+                                        .fill(Color.dianeError.opacity(0.08))
+                                        .overlay(RoundedRectangle(cornerRadius: Radius.md)
+                                            .strokeBorder(Color.dianeError.opacity(0.30), lineWidth: 1))
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isLoading)
+                        }
+                    }
+                    .padding(.horizontal, Spacing.lg)
+                    .padding(.bottom, Spacing.xl)
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
+                        .foregroundStyle(Color.dianeTextSecondary)
+                }
+                ToolbarItem(placement: .principal) {
+                    StatusPill(status: .scheduled)
+                }
+            }
+            .animation(Motion.smooth, value: showReschedule)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder
+    private func infoRow(icon: String, label: String, value: String) -> some View {
+        HStack(spacing: Spacing.md) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Color.dianeSecondary)
+                .frame(width: 20)
+                .padding(.leading, Spacing.md)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                    .font(.dianeCaption)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                Text(value)
+                    .font(.dianeBodySmall)
+                    .foregroundStyle(Color.dianeTextPrimary)
+                    .lineLimit(2)
+            }
+            Spacer()
+        }
+        .padding(.vertical, Spacing.md)
+    }
+}

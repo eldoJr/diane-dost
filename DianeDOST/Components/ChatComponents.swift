@@ -13,6 +13,7 @@ struct DianeAvatar: View {
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
+            .clipShape(Circle())
     }
 }
 
@@ -202,6 +203,12 @@ struct ChatBubble: View {
                                bottomTrailingRadius: Radius.xs, topTrailingRadius: Radius.lg)
     }
 
+    private var timeLabel: String {
+        let f = DateFormatter()
+        f.dateFormat = Calendar.current.isDateInToday(message.timestamp) ? "h:mm a" : "MMM d, h:mm a"
+        return f.string(from: message.timestamp)
+    }
+
     var body: some View {
         HStack(alignment: .bottom, spacing: Spacing.sm) {
             if isUser {
@@ -210,39 +217,46 @@ struct ChatBubble: View {
                 DianeAvatar(size: 28)
             }
 
-            Group {
-                if !isUser && message.isStreaming {
-                    StreamingText(
-                        full: message.content,
-                        color: Color.dianeTextPrimary,
-                        onDone: onStreamDone
-                    )
-                } else if !isUser {
-                    MarkdownMessage(raw: message.content, baseColor: Color.dianeTextPrimary)
-                } else {
-                    Text(message.content)
-                        .font(.dianeBody)
-                        .foregroundStyle(Color.white)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(.horizontal, Spacing.md)
-            .padding(.vertical, Spacing.sm)
-            .background(
-                isUser
-                    ? AnyShapeStyle(LinearGradient.dianePrimary)
-                    : AnyShapeStyle(Color.dianeSurface)
-            )
-            .clipShape(isUser ? AnyShape(userShape) : AnyShape(dianeShape))
-            .overlay(
+            VStack(alignment: isUser ? .trailing : .leading, spacing: 3) {
                 Group {
-                    if !isUser {
-                        dianeShape.strokeBorder(Color.dianeBorder.opacity(0.5), lineWidth: 1)
+                    if !isUser && message.isStreaming {
+                        StreamingText(
+                            full: message.content,
+                            color: Color.dianeTextPrimary,
+                            onDone: onStreamDone
+                        )
+                    } else if !isUser {
+                        MarkdownMessage(raw: message.content, baseColor: Color.dianeTextPrimary)
+                    } else {
+                        Text(message.content)
+                            .font(.dianeBody)
+                            .foregroundStyle(Color.white)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-            )
-            .shadow(color: isUser ? Color.dianePrimary.opacity(0.20) : Color.black.opacity(0.04),
-                    radius: 6, y: 2)
+                .padding(.horizontal, Spacing.md)
+                .padding(.vertical, Spacing.sm)
+                .background(
+                    isUser
+                        ? AnyShapeStyle(LinearGradient.dianePrimary)
+                        : AnyShapeStyle(Color.dianeSurface)
+                )
+                .clipShape(isUser ? AnyShape(userShape) : AnyShape(dianeShape))
+                .overlay(
+                    Group {
+                        if !isUser {
+                            dianeShape.strokeBorder(Color.dianeBorder.opacity(0.5), lineWidth: 1)
+                        }
+                    }
+                )
+                .shadow(color: isUser ? Color.dianePrimary.opacity(0.20) : Color.black.opacity(0.04),
+                        radius: 6, y: 2)
+
+                Text(timeLabel)
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundStyle(Color.dianeTextSecondary.opacity(0.6))
+                    .padding(.horizontal, 4)
+            }
 
             if !isUser {
                 Spacer(minLength: 64)

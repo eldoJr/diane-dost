@@ -265,7 +265,9 @@ struct HomeView: View {
             .safeAreaInset(edge: .top, spacing: 0) { DianeTopBar() }
             .navigationBarHidden(true)
             .sheet(isPresented: $showNewSession) {
-                NewSessionSheet { session in activeSession = session }
+                NewSessionSheet { session in
+                    if session.status == .active { activeSession = session }
+                }
             }
             .navigationDestination(item: $activeSession) { session in
                 ChatView(session: session)
@@ -1427,15 +1429,18 @@ struct NewSessionSheet: View {
     @StateObject private var vm = SessionViewModel()
     @Environment(\.dismiss) var dismiss
 
-    @State private var step = 0                          // 0 expert · 1 category · 2 subcategory · 3 mode · 4 date
+    enum ScheduleChoice { case now, later }
+
+    @State private var step = 0                          // 0 expert · 1 category · 2 subcategory · 3 mode · 4 begin/schedule · 5 date
     @State private var expertChoice: ExpertChoice = .diane
     @State private var selectedCategory: TopicCategory? = nil
     @State private var selectedTopics: Set<TopicItem> = []
     @State private var sessionMode: SessionMode = .chat
+    @State private var scheduleChoice: ScheduleChoice = .now
     @State private var selectedDate = Date()
     @State private var pendingSession: Session?
 
-    private let totalSteps = 5
+    private let totalSteps = 6
 
     var body: some View {
         NavigationStack {
@@ -1456,6 +1461,7 @@ struct NewSessionSheet: View {
                         if step == 2 { step2.transition(stepTransition(forward: step > 1)) }
                         if step == 3 { step3.transition(stepTransition(forward: step > 2)) }
                         if step == 4 { step4.transition(stepTransition(forward: step > 3)) }
+                        if step == 5 { step5.transition(stepTransition(forward: step > 4)) }
                     }
                     .animation(Motion.smooth, value: step)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1478,7 +1484,7 @@ struct NewSessionSheet: View {
             }
         }
         .onDisappear {
-            if let s = pendingSession { onSessionCreated(s) }
+            if let s = pendingSession, s.status == .active { onSessionCreated(s) }
         }
     }
 
@@ -1496,11 +1502,12 @@ struct NewSessionSheet: View {
 
     private var stepTitle: String {
         switch step {
-        case 0: return "Step 1 of 5 · Expert"
-        case 1: return "Step 2 of 5 · Focus Area"
-        case 2: return "Step 2 of 5 · \(selectedCategory?.name ?? "Topics")"
-        case 3: return "Step 3 of 5 · Session Mode"
-        default: return "Step 4 of 5 · Schedule"
+        case 0: return "Step 1 of 6 · Expert"
+        case 1: return "Step 2 of 6 · Focus Area"
+        case 2: return "Step 3 of 6 · \(selectedCategory?.name ?? "Topics")"
+        case 3: return "Step 4 of 6 · Session Mode"
+        case 4: return "Step 5 of 6 · When to Start"
+        default: return "Step 6 of 6 · Schedule"
         }
     }
 
@@ -1813,8 +1820,77 @@ struct NewSessionSheet: View {
         .animation(Motion.smooth, value: isSelected)
     }
 
-    // MARK: - Step 4 · Date & time
+    // MARK: - Step 4 · Begin now vs schedule
     private var step4: some View {
+        VStack(spacing: Spacing.lg) {
+            stepHeader(
+                icon: "clock.badge.questionmark",
+                iconColor: Color(hex: "C98A1A"),
+                title: "When Would You Like to Start?",
+                subtitle: "Begin right now or schedule for a future time"
+            )
+            VStack(spacing: Spacing.sm) {
+                scheduleChoiceCard(
+                    choice: .now,
+                    icon: "bolt.fill",
+                    title: "Begin Now",
+                    subtitle: "Jump straight into your session with Diane",
+                    color: Color.dianePrimary
+                )
+                scheduleChoiceCard(
+                    choice: .later,
+                    icon: "calendar.badge.clock",
+                    title: "Schedule for Later",
+                    subtitle: "Pick a date and time that works best for you",
+                    color: Color(hex: "C98A1A")
+                )
+            }
+            .padding(.horizontal, Spacing.lg)
+            Spacer()
+        }
+    }
+
+    @ViewBuilder
+    private func scheduleChoiceCard(choice: ScheduleChoice, icon: String, title: String, subtitle: String, color: Color) -> some View {
+        let isSelected = scheduleChoice == choice
+        Button { withAnimation(Motion.smooth) { scheduleChoice = choice } } label: {
+            HStack(spacing: Spacing.md) {
+                ZStack {
+                    Circle()
+                        .fill(isSelected ? color : color.opacity(0.10))
+                        .frame(width: 40, height: 40)
+                    Image(systemName: icon)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(isSelected ? .white : color)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.dianeSubhead)
+                        .foregroundStyle(Color.dianeTextPrimary)
+                    Text(subtitle)
+                        .font(.dianeBodySmall)
+                        .foregroundStyle(Color.dianeTextSecondary)
+                }
+                Spacer()
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(isSelected ? color : Color.dianeBorder)
+            }
+            .padding(Spacing.md)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.lg)
+                    .fill(isSelected ? color.opacity(0.06) : Color.dianeSurface)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                        .strokeBorder(isSelected ? color.opacity(0.5) : Color.dianeBorder,
+                                      lineWidth: isSelected ? 1.5 : 1))
+            )
+        }
+        .buttonStyle(.plain)
+        .animation(Motion.smooth, value: isSelected)
+    }
+
+    // MARK: - Step 5 · Date & time (schedule path only)
+    private var step5: some View {
         VStack(spacing: Spacing.md) {
             stepHeader(
                 icon: "calendar.badge.clock",
@@ -1822,7 +1898,6 @@ struct NewSessionSheet: View {
                 title: "Pick a Date & Time",
                 subtitle: "Choose when you'd like your session to begin"
             )
-
             DatePicker(
                 "",
                 selection: $selectedDate,
@@ -1840,12 +1915,10 @@ struct NewSessionSheet: View {
                         .strokeBorder(Color.dianeBorder, lineWidth: 1))
             )
             .padding(.horizontal, Spacing.lg)
-
             if let error = vm.errorMessage {
                 DianeErrorBanner(message: error)
                     .padding(.horizontal, Spacing.lg)
             }
-
             Spacer()
         }
     }
@@ -1882,70 +1955,78 @@ struct NewSessionSheet: View {
             if step < totalSteps - 1 {
                 if step != 1 {
                     let canContinue = !(step == 2 && selectedTopics.isEmpty)
-                    Button {
-                        withAnimation(Motion.smooth) { step += 1 }
-                    } label: {
-                        HStack(spacing: Spacing.xs) {
-                            Text("Continue")
-                                .font(.dianeLabel)
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
+                    if step == 4 && scheduleChoice == .now {
+                        Button {
+                            Task { await createSession(scheduled: false) }
+                        } label: {
+                            ZStack {
+                                if vm.isLoading {
+                                    ProgressView().tint(.white)
+                                } else {
+                                    HStack(spacing: Spacing.xs) {
+                                        Image(systemName: "bolt.fill")
+                                            .font(.system(size: 11, weight: .bold))
+                                        Text("Begin Now")
+                                            .font(.dianeLabel)
+                                    }
+                                    .foregroundStyle(.white)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, Spacing.sm)
+                            .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
+                            .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
                         }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Spacing.sm)
-                        .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
-                        .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
+                        .buttonStyle(.plain)
+                        .disabled(vm.isLoading)
+                    } else {
+                        Button {
+                            withAnimation(Motion.smooth) { step += 1 }
+                        } label: {
+                            HStack(spacing: Spacing.xs) {
+                                Text(step == 4 ? "Pick a Date" : "Continue")
+                                    .font(.dianeLabel)
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, Spacing.sm)
+                            .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
+                            .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!canContinue)
+                        .opacity(canContinue ? 1 : 0.5)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!canContinue)
-                    .opacity(canContinue ? 1 : 0.5)
                 }
             } else {
                 Button {
-                    Task {
-                        let modeStr: String
-                        switch sessionMode {
-                        case .chat:  modeStr = "chat"
-                        case .voice: modeStr = "voice"
-                        case .video: modeStr = "video"
-                        }
-                        let modeTitle: String
-                        switch sessionMode {
-                        case .chat:  modeTitle = "Chat Session"
-                        case .voice: modeTitle = "Voice Call"
-                        case .video: modeTitle = "Video Session"
-                        }
-                        let topicTitles = selectedTopics.map(\.title)
-                        let topicList   = topicTitles.prefix(3).joined(separator: ", ")
-                        let title       = topicList.isEmpty ? modeTitle : "\(modeTitle) · \(topicList)"
-                        let iso8601     = ISO8601DateFormatter()
-                        if let session = await vm.createSession(
-                            title:       title,
-                            moodBefore:  nil,
-                            mode:        modeStr,
-                            expertType:  expertChoice == .diane ? "diane" : "manual",
-                            topics:      topicTitles.isEmpty ? nil : topicTitles,
-                            scheduledAt: iso8601.string(from: selectedDate)
-                        ) {
-                            pendingSession = session
-                            dismiss()
-                        }
-                    }
+                    Task { await createSession(scheduled: true) }
                 } label: {
                     ZStack {
                         if vm.isLoading {
                             ProgressView().tint(.white)
                         } else {
-                            Text("Begin Session")
-                                .font(.dianeLabel)
-                                .foregroundStyle(.white)
+                            HStack(spacing: Spacing.xs) {
+                                Image(systemName: "calendar.badge.checkmark")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text("Schedule Session")
+                                    .font(.dianeLabel)
+                            }
+                            .foregroundStyle(.white)
                         }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Spacing.sm)
-                    .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
-                    .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
+                    .background(
+                        LinearGradient(
+                            colors: [Color(hex: "C98A1A"), Color(hex: "E0A830")],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        ),
+                        in: RoundedRectangle(cornerRadius: Radius.md)
+                    )
+                    .shadow(color: Color(hex: "C98A1A").opacity(0.30), radius: 8, y: 3)
                 }
                 .buttonStyle(.plain)
                 .disabled(vm.isLoading)
@@ -1954,6 +2035,37 @@ struct NewSessionSheet: View {
         .padding(.horizontal, Spacing.lg)
         .padding(.bottom, Spacing.lg)
         .animation(Motion.smooth, value: step)
+    }
+
+    // MARK: - Create session helper
+    private func createSession(scheduled: Bool) async {
+        let modeStr: String
+        switch sessionMode {
+        case .chat:  modeStr = "chat"
+        case .voice: modeStr = "voice"
+        case .video: modeStr = "video"
+        }
+        let modeTitle: String
+        switch sessionMode {
+        case .chat:  modeTitle = "Chat Session"
+        case .voice: modeTitle = "Voice Call"
+        case .video: modeTitle = "Video Session"
+        }
+        let topicTitles = selectedTopics.map(\.title)
+        let topicList   = topicTitles.prefix(3).joined(separator: ", ")
+        let title       = topicList.isEmpty ? modeTitle : "\(modeTitle) · \(topicList)"
+        let iso8601     = ISO8601DateFormatter()
+        if let session = await vm.createSession(
+            title:       title,
+            moodBefore:  nil,
+            mode:        modeStr,
+            expertType:  expertChoice == .diane ? "diane" : "manual",
+            topics:      topicTitles.isEmpty ? nil : topicTitles,
+            scheduledAt: scheduled ? iso8601.string(from: selectedDate) : nil
+        ) {
+            pendingSession = session
+            dismiss()
+        }
     }
 
     // MARK: - Shared step header

@@ -26,6 +26,17 @@ struct ChatRequest: Codable {
 
 struct ChatResponse: Codable {
     let reply: String
+    let guide: GuideResponse?
+    let crisis: Bool?
+    let category: String?
+}
+
+struct GuideResponse: Codable {
+    let technique: String
+    let title: String
+    let steps: [String]
+    let duration: String?
+    let source: String?
 }
 
 struct EndSessionResponse: Codable {

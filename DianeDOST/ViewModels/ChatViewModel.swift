@@ -11,6 +11,8 @@ private struct HistoryMessage: Decodable {
 final class ChatViewModel: ObservableObject {
     @Published var messages: [ChatMessage] = []
     @Published var quickReplies: [String] = []
+    @Published var latestGuide: GuideResponse? = nil
+    @Published var isCrisis = false
     @Published var isTyping = false
     @Published var isLoadingHistory = false
     @Published var errorMessage: String?
@@ -75,6 +77,8 @@ final class ChatViewModel: ObservableObject {
                 body: ChatRequest(content: content)
             )
             isTyping = false
+            if response.crisis == true { isCrisis = true }
+            latestGuide = response.guide
             messages.append(ChatMessage(content: response.reply, role: .assistant, isStreaming: true))
         } catch {
             isTyping = false

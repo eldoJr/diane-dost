@@ -23,6 +23,9 @@ enum Endpoint {
     case getMoodHistory
     case getInsights(unread: Bool?)
     case markInsightRead(id: String)
+    case getPainPoints
+    case resolvePainPoint(id: String)
+    case therapyGuide
 
     // Agent
     case solveProblem
@@ -75,6 +78,9 @@ enum Endpoint {
         case .getMoodHistory:               return "/therapy/mood"
         case .getInsights:                  return "/therapy/insights"
         case .markInsightRead(let id):      return "/therapy/insights/\(id)/read"
+        case .getPainPoints:                return "/therapy/pain-points"
+        case .resolvePainPoint(let id):     return "/therapy/pain-points/\(id)/resolve"
+        case .therapyGuide:                 return "/therapy/guide"
         case .solveProblem:                 return "/agent/solve"
         case .breakdownGoal:                return "/agent/breakdown"
         case .cognitiveReframer:            return "/agent/cognitive-reframe"
@@ -113,9 +119,9 @@ enum Endpoint {
              .breathingPacer, .emotionWheelMapper, .analyzeEmotion,
              .triggerTracker, .patternAnalyzer, .boundaryScriptBuilder,
              .conflictMediator, .guidedJournaler, .valuesClarifier,
-             .sleepHygienePlanner, .crisisEscalator, .startSession:
+             .sleepHygienePlanner, .crisisEscalator, .startSession, .therapyGuide:
             return "POST"
-        case .closeSession, .rescheduleSession, .cancelSession, .markInsightRead:
+        case .closeSession, .rescheduleSession, .cancelSession, .markInsightRead, .resolvePainPoint:
             return "PATCH"
         case .deleteSession:
             return "DELETE"

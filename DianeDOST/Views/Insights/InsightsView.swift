@@ -6,6 +6,9 @@ struct InsightsView: View {
     @StateObject private var vm = InsightsViewModel()
     @State private var selectedType: InsightType? = nil
     @State private var expandedID: String? = nil
+    @State private var tab: InsightsTab = .insights
+
+    enum InsightsTab { case insights, painPoints }
 
     private var displayed: [Insight] {
         guard let type = selectedType else { return vm.insights }
@@ -17,57 +20,79 @@ struct InsightsView: View {
             ZStack {
                 LinearGradient.dianeBackground.ignoresSafeArea()
 
-                ScrollView {
-                    VStack(spacing: Spacing.xl) {
+                VStack(spacing: 0) {
+                    // ── Tab picker ─────────────────────────────────────
+                    Picker("", selection: $tab) {
+                        Text("Insights").tag(InsightsTab.insights)
+                        Text("Pain Points").tag(InsightsTab.painPoints)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, Spacing.lg)
+                    .padding(.vertical, Spacing.sm)
+                    .background(Color.dianeChrome)
 
-                        // ── Summary hero ───────────────────────────────
-                        if !vm.insights.isEmpty {
-                            InsightsSummaryCard(insights: vm.insights)
-                                .padding(.horizontal, Spacing.lg)
-                                .padding(.top, Spacing.md)
-                        }
+                    Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
 
-                        // ── Type filter chips ──────────────────────────
-                        if !vm.insights.isEmpty {
-                            typeFilterRow
-                        }
-
-                        // ── Content ────────────────────────────────────
-                        if vm.isLoading && vm.insights.isEmpty {
-                            loadingState
-                                .padding(.top, Spacing.md)
-                        } else if displayed.isEmpty {
-                            emptyState
-                        } else {
-                            LazyVStack(spacing: Spacing.sm) {
-                                ForEach(displayed) { insight in
-                                    InsightCard(
-                                        insight: insight,
-                                        isExpanded: expandedID == insight.id,
-                                        onTap: {
-                                            withAnimation(Motion.smooth) {
-                                                expandedID = expandedID == insight.id ? nil : insight.id
-                                            }
-                                            if !insight.isRead {
-                                                Task { await vm.markRead(id: insight.id) }
-                                            }
-                                        }
-                                    )
-                                    .padding(.horizontal, Spacing.lg)
-                                }
-                            }
-                        }
-
-                        Spacer().frame(height: Spacing.xxl)
+                    if tab == .insights {
+                        insightsContent
+                    } else {
+                        PainPointsView()
                     }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .refreshable { await vm.fetchInsights() }
             }
             .navigationBarHidden(true)
             .safeAreaInset(edge: .top, spacing: 0) { DianeTopBar(title: "Insights") }
         }
         .task { await vm.fetchInsights() }
+    }
+
+    private var insightsContent: some View {
+        ScrollView {
+            VStack(spacing: Spacing.xl) {
+
+                // ── Summary hero ───────────────────────────────
+                if !vm.insights.isEmpty {
+                    InsightsSummaryCard(insights: vm.insights)
+                        .padding(.horizontal, Spacing.lg)
+                        .padding(.top, Spacing.md)
+                }
+
+                // ── Type filter chips ──────────────────────────
+                if !vm.insights.isEmpty {
+                    typeFilterRow
+                }
+
+                // ── Content ────────────────────────────────────
+                if vm.isLoading && vm.insights.isEmpty {
+                    loadingState
+                        .padding(.top, Spacing.md)
+                } else if displayed.isEmpty {
+                    emptyState
+                } else {
+                    LazyVStack(spacing: Spacing.sm) {
+                        ForEach(displayed) { insight in
+                            InsightCard(
+                                insight: insight,
+                                isExpanded: expandedID == insight.id,
+                                onTap: {
+                                    withAnimation(Motion.smooth) {
+                                        expandedID = expandedID == insight.id ? nil : insight.id
+                                    }
+                                    if !insight.isRead {
+                                        Task { await vm.markRead(id: insight.id) }
+                                    }
+                                }
+                            )
+                            .padding(.horizontal, Spacing.lg)
+                        }
+                    }
+                }
+
+                Spacer().frame(height: Spacing.xxl)
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .refreshable { await vm.fetchInsights() }
     }
 
     // MARK: Type filter row
