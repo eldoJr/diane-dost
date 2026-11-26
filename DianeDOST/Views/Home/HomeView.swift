@@ -118,7 +118,7 @@ struct MainTabView: View {
 private struct ReminderSession: Identifiable, Hashable { let id: String }
 
 // Loads the session then pushes ChatView
-private struct ReminderSessionLoader: View {
+struct ReminderSessionLoader: View {
     let sessionId: String
     @State private var session: Session?
     @State private var failed = false

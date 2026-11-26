@@ -69,39 +69,29 @@ struct PainPointsView: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color(hex: "C0396B"))
                     Text("PAIN POINT RADAR")
-                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
                         .tracking(1.2)
                         .foregroundStyle(Color(hex: "C0396B"))
                 }
-                Text("Themes Diane detected\nacross your sessions.")
+                Text("Themes Diane detected across your sessions.")
                     .font(.dianeBodySmall)
                     .foregroundStyle(Color.dianeTextSecondary)
                     .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            Spacer(minLength: Spacing.sm)
             if !active.isEmpty {
                 VStack(spacing: 2) {
                     Text("\(active.count)")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
                         .foregroundStyle(Color(hex: "C0396B"))
                     Text("active")
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .font(.dianeCaption)
                         .foregroundStyle(Color.dianeTextSecondary)
                 }
-                .frame(width: 52, height: 52)
-                .background(Color(hex: "C0396B").opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.md))
-                .overlay(RoundedRectangle(cornerRadius: Radius.md)
-                    .strokeBorder(Color(hex: "C0396B").opacity(0.20), lineWidth: 1))
+                .accessibilityElement(children: .combine)
             }
         }
-        .padding(Spacing.lg)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .fill(Color.dianeSurface)
-                .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                    .strokeBorder(Color.dianeBorder, lineWidth: 1))
-        )
-        .dianeElevation(Elevation.low)
     }
 
     // MARK: - Section header

@@ -98,18 +98,18 @@ private struct MoodHeroCard: View {
     private var trimValue: CGFloat { min(max(avg / 10.0, 0), 1) }
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: Spacing.lg) {
 
-            // ── Top: score + arc ───────────────────────────────────────
+            // ── Score + arc (open layout, no card) ─────────────────────
             HStack(alignment: .center, spacing: Spacing.lg) {
 
-                // Emoji + label
-                VStack(alignment: .leading, spacing: Spacing.xs) {
+                VStack(alignment: .leading, spacing: Spacing.sm) {
                     Text(trend != nil ? meta.emoji : "✨")
-                        .font(.system(size: 44))
+                        .font(.system(size: 56))
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(trend?.average != nil ? meta.label : "No data yet")
-                            .font(.dianeSubhead)
+                            .font(.dianeHeadline)
                             .foregroundStyle(Color.dianeTextPrimary)
                         Text(trend != nil ? "Last \(trend!.days) days average" : "Log your first mood")
                             .font(.dianeCaption)
@@ -119,41 +119,32 @@ private struct MoodHeroCard: View {
 
                 Spacer()
 
-                // Arc gauge
                 ZStack {
                     Circle()
-                        .stroke(Color.dianeBorder, lineWidth: 8)
-                        .frame(width: 80, height: 80)
-
+                        .stroke(Color.dianeBorderSubtle, lineWidth: 10)
                     Circle()
                         .trim(from: 0, to: trimValue)
-                        .stroke(
-                            meta.color,
-                            style: StrokeStyle(lineWidth: 8, lineCap: .round)
-                        )
-                        .frame(width: 80, height: 80)
+                        .stroke(meta.color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(Motion.smooth, value: avg)
 
                     VStack(spacing: 0) {
                         Text(trend?.average != nil ? String(format: "%.1f", avg) : "–")
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .font(.system(size: 26, weight: .bold, design: .rounded))
                             .foregroundStyle(meta.color)
                         Text("/ 10")
-                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                            .font(.system(size: 11, weight: .medium, design: .rounded))
                             .foregroundStyle(Color.dianeTextSecondary)
                     }
                 }
+                .frame(width: 104, height: 104)
             }
-            .padding(Spacing.lg)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(trend?.average != nil
+                ? "\(meta.label), average \(String(format: "%.1f", avg)) out of 10"
+                : "No mood data yet")
 
-            // ── Divider ────────────────────────────────────────────────
-            Rectangle()
-                .fill(Color.dianeBorderSubtle)
-                .frame(height: 1)
-                .padding(.horizontal, Spacing.lg)
-
-            // ── Stats row ──────────────────────────────────────────────
+            // ── Stats row, separated by hairlines only ─────────────────
             HStack(spacing: 0) {
                 statCell(label: "Logs", value: trend != nil ? "\(trend!.total)" : "0")
                 dividerLine
@@ -161,15 +152,10 @@ private struct MoodHeroCard: View {
                 dividerLine
                 statCell(label: "Best", value: trend?.best != nil ? "\(trend!.best!)/10" : "–")
             }
-            .padding(.vertical, Spacing.md)
+            .padding(.vertical, Spacing.xs)
+            .overlay(alignment: .top) { Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1) }
         }
-        .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .fill(Color.dianeSurface)
-                .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                    .strokeBorder(Color.dianeBorder, lineWidth: 1))
-        )
-        .dianeElevation(Elevation.low)
     }
 
     private func statCell(label: String, value: String) -> some View {

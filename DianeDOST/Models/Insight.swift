@@ -1,6 +1,6 @@
 import Foundation
 
-struct Insight: Codable, Identifiable {
+struct Insight: Codable, Identifiable, Hashable {
     let id: String
     let sessionId: String?
     let type: InsightType
