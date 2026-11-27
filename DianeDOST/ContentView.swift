@@ -14,7 +14,7 @@ struct ContentView: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.35), value: auth.isAuthenticated)
+        .dianeAnimation(.easeInOut(duration: 0.35), value: auth.isAuthenticated)
         .onReceive(NotificationCenter.default.publisher(for: .dianeSessionReminder)) { note in
             reminderSessionId = note.object as? String
         }

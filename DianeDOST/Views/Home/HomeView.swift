@@ -1581,7 +1581,7 @@ private let topicCategories: [TopicCategory] = [
         ]
     ),
     .init(
-        name: "LGBTQIA+ Affirming Care & Identity", icon: "heart.fill", color: Color(hex: "FF6B9D"),
+        name: "LGBTQIA+ Affirming Care & Identity", icon: "heart.fill", color: Color.dianePink,
         subtitle: "Safe, inclusive support for every identity",
         topics: [
             .init(title: "LGBTQIA+ Affirming Therapy", subtitle: "Culturally safe and inclusive support",     icon: "person.2.wave.2.fill"),

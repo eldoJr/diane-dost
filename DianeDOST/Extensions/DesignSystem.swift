@@ -117,12 +117,6 @@ extension Color {
     static let dianeMoodMid        = dianeWarning
     static let dianeMoodHigh       = dianeSuccess
 
-    // Legacy aliases (kept so existing screens compile during the redraw;
-    // remove once no longer referenced)
-    static let dianeOnSurface       = dianeTextPrimary
-    static let dianeSubtle          = dianeTextPlaceholder
-    static let dianeSurfaceBase     = dianeSurface
-    static let dianeSurfaceElevated = dianeSurfaceRaised
 }
 
 // MARK: - Gradient Tokens
@@ -142,9 +136,6 @@ extension LinearGradient {
         startPoint: .top, endPoint: .bottom
     )
 
-    // Legacy aliases
-    static let dianeGradient        = LinearGradient.dianeBackground
-    static let dianePrimaryGradient = LinearGradient.dianePrimary
 }
 
 // MARK: - Typography
