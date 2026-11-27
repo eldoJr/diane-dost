@@ -30,45 +30,52 @@ enum ToolCategory: String, CaseIterable {
 
     var color: Color {
         switch self {
-        case .thinking:   return Color(hex: "7B6CF0")
-        case .action:     return Color(hex: "3A7FC1")
-        case .emotional:  return Color(hex: "C0396B")
-        case .relational: return Color(hex: "3DAD78")
-        case .lifestyle:  return Color(hex: "C98A1A")
+        case .thinking:   return .dianePrimary
+        case .action:     return .dianeInfo
+        case .emotional:  return .dianePink
+        case .relational: return .dianeSuccess
+        case .lifestyle:  return .dianeWarning
         }
     }
 }
 
+/// Builds a tool entry. The accent colour defaults to its category colour.
+private func tool(_ id: String, _ icon: String, _ title: String, _ subtitle: String,
+                  _ category: ToolCategory, color: Color? = nil) -> AgentToolMeta {
+    AgentToolMeta(id: id, icon: icon, title: title, subtitle: subtitle,
+                  color: color ?? category.color, category: category)
+}
+
 private let allTools: [AgentToolMeta] = [
     // Thinking & Clarity
-    .init(id: "problem_solver",       icon: "puzzlepiece.fill",                title: "Problem Solver",          subtitle: "Turn any challenge into a structured action plan",          color: Color(hex: "7B6CF0"), category: .thinking),
-    .init(id: "cognitive_reframer",   icon: "arrow.triangle.2.circlepath",     title: "Cognitive Reframer",      subtitle: "Shift unhelpful thoughts into balanced perspectives",        color: Color(hex: "7B6CF0"), category: .thinking),
-    .init(id: "distortion_detector",  icon: "exclamationmark.magnifyingglass", title: "Distortion Detector",     subtitle: "Identify cognitive distortions in your thinking",            color: Color(hex: "7B6CF0"), category: .thinking),
-    .init(id: "thought_challenger",   icon: "scale.3d",                        title: "Thought Challenger",      subtitle: "Weigh evidence for and against a difficult thought",         color: Color(hex: "7B6CF0"), category: .thinking),
-    .init(id: "decision_matrix",      icon: "tablecells.fill",                 title: "Decision Matrix",         subtitle: "Compare options clearly to make confident decisions",        color: Color(hex: "7B6CF0"), category: .thinking),
-    .init(id: "pattern_analyzer",     icon: "waveform.path.ecg",               title: "Pattern Analyzer",        subtitle: "Detect recurring emotional and behavioural patterns",        color: Color(hex: "7B6CF0"), category: .thinking),
+    tool("problem_solver",       "puzzlepiece.fill",                "Problem Solver",          "Turn any challenge into a structured action plan",                .thinking),
+    tool("cognitive_reframer",   "arrow.triangle.2.circlepath",     "Cognitive Reframer",      "Shift unhelpful thoughts into balanced perspectives",             .thinking),
+    tool("distortion_detector",  "exclamationmark.magnifyingglass", "Distortion Detector",     "Identify cognitive distortions in your thinking",                 .thinking),
+    tool("thought_challenger",   "scale.3d",                        "Thought Challenger",      "Weigh evidence for and against a difficult thought",              .thinking),
+    tool("decision_matrix",      "tablecells.fill",                 "Decision Matrix",         "Compare options clearly to make confident decisions",             .thinking),
+    tool("pattern_analyzer",     "waveform.path.ecg",               "Pattern Analyzer",        "Detect recurring emotional and behavioural patterns",             .thinking),
 
     // Action & Goals
-    .init(id: "goal_breakdown",       icon: "list.bullet.clipboard.fill",      title: "Goal Breakdown",          subtitle: "Decompose any goal into clear, achievable milestones",       color: Color(hex: "3A7FC1"), category: .action),
-    .init(id: "micro_step_launcher",  icon: "figure.walk",                     title: "Micro Step Launcher",     subtitle: "Start moving with the smallest possible first action",        color: Color(hex: "3A7FC1"), category: .action),
-    .init(id: "habit_architect",      icon: "checkmark.seal.fill",             title: "Habit Architect",         subtitle: "Design lasting habits using cue-routine-reward loops",       color: Color(hex: "3A7FC1"), category: .action),
-    .init(id: "values_clarifier",     icon: "star.fill",                       title: "Values Clarifier",        subtitle: "Uncover what matters most and align your daily choices",     color: Color(hex: "3A7FC1"), category: .action),
+    tool("goal_breakdown",       "list.bullet.clipboard.fill",      "Goal Breakdown",          "Decompose any goal into clear, achievable milestones",            .action),
+    tool("micro_step_launcher",  "figure.walk",                     "Micro Step Launcher",     "Start moving with the smallest possible first action",            .action),
+    tool("habit_architect",      "checkmark.seal.fill",             "Habit Architect",         "Design lasting habits using cue-routine-reward loops",            .action),
+    tool("values_clarifier",     "star.fill",                       "Values Clarifier",        "Uncover what matters most and align your daily choices",          .action),
 
     // Emotional Wellness
-    .init(id: "emotion_wheel_mapper", icon: "circle.hexagongrid.fill",         title: "Emotion Wheel",           subtitle: "Map and name your emotions with precision and depth",        color: Color(hex: "C0396B"), category: .emotional),
-    .init(id: "mood_logger",          icon: "chart.line.uptrend.xyaxis",       title: "Mood Logger",             subtitle: "Analyse your emotional state and mood score in real time",   color: Color(hex: "C0396B"), category: .emotional),
-    .init(id: "trigger_tracker",      icon: "bolt.heart.fill",                 title: "Trigger Tracker",         subtitle: "Identify what triggers your reactions and how to cope",      color: Color(hex: "C0396B"), category: .emotional),
-    .init(id: "grounding_guide",      icon: "leaf.fill",                       title: "Grounding Guide",         subtitle: "Anchor yourself in the present with guided techniques",      color: Color(hex: "C0396B"), category: .emotional),
-    .init(id: "breathing_pacer",      icon: "wind",                            title: "Breathing Pacer",         subtitle: "Regulate your nervous system with timed breathing patterns", color: Color(hex: "C0396B"), category: .emotional),
+    tool("emotion_wheel_mapper", "circle.hexagongrid.fill",         "Emotion Wheel",           "Map and name your emotions with precision and depth",             .emotional),
+    tool("mood_logger",          "chart.line.uptrend.xyaxis",       "Mood Logger",             "Analyse your emotional state and mood score in real time",        .emotional),
+    tool("trigger_tracker",      "bolt.heart.fill",                 "Trigger Tracker",         "Identify what triggers your reactions and how to cope",           .emotional),
+    tool("grounding_guide",      "leaf.fill",                       "Grounding Guide",         "Anchor yourself in the present with guided techniques",           .emotional),
+    tool("breathing_pacer",      "wind",                            "Breathing Pacer",         "Regulate your nervous system with timed breathing patterns",      .emotional),
 
     // Relationships
-    .init(id: "boundary_script",      icon: "shield.fill",                     title: "Boundary Script Builder", subtitle: "Craft assertive, respectful scripts for difficult conversations", color: Color(hex: "3DAD78"), category: .relational),
-    .init(id: "conflict_mediator",    icon: "arrow.triangle.2.circlepath",     title: "Conflict Mediator",       subtitle: "Find common ground and resolution steps in any conflict",   color: Color(hex: "3DAD78"), category: .relational),
+    tool("boundary_script",      "shield.fill",                     "Boundary Script Builder", "Craft assertive, respectful scripts for difficult conversations", .relational),
+    tool("conflict_mediator",    "arrow.triangle.2.circlepath",     "Conflict Mediator",       "Find common ground and resolution steps in any conflict",         .relational),
 
     // Lifestyle & Crisis
-    .init(id: "guided_journaler",     icon: "pencil.and.list.clipboard",       title: "Guided Journaler",        subtitle: "Explore your inner world with structured journal prompts",   color: Color(hex: "C98A1A"), category: .lifestyle),
-    .init(id: "sleep_hygiene",        icon: "moon.zzz.fill",                   title: "Sleep Hygiene Planner",   subtitle: "Build a personalised wind-down routine for better sleep",    color: Color(hex: "C98A1A"), category: .lifestyle),
-    .init(id: "crisis_escalator",     icon: "cross.case.fill",                 title: "Crisis Support",          subtitle: "Immediate steps, resources and safety guidance in a crisis", color: Color(hex: "E5534B"), category: .lifestyle),
+    tool("guided_journaler",     "pencil.and.list.clipboard",       "Guided Journaler",        "Explore your inner world with structured journal prompts",        .lifestyle),
+    tool("sleep_hygiene",        "moon.zzz.fill",                   "Sleep Hygiene Planner",   "Build a personalised wind-down routine for better sleep",         .lifestyle),
+    tool("crisis_escalator",     "cross.case.fill",                 "Crisis Support",          "Immediate steps, resources and safety guidance in a crisis",      .lifestyle, color: Color.dianeError),
 ]
 
 // MARK: - AgentView
@@ -90,21 +97,19 @@ struct AgentView: View {
 
                 ScrollView {
                     VStack(spacing: Spacing.xl) {
-
-                        // ── Hero ───────────────────────────────────────
                         toolsHero
-                            .padding(.horizontal, Spacing.lg)
+                            .padding(.horizontal, Layout.screenMargin)
                             .padding(.top, Spacing.md)
 
-                        // ── Category filter ────────────────────────────
                         categoryFilterRow
 
-                        // ── Tool grid ──────────────────────────────────
                         toolGrid
-                            .padding(.horizontal, Spacing.lg)
+                            .padding(.horizontal, Layout.screenMargin)
 
                         Spacer().frame(height: Spacing.xxl)
                     }
+                    .frame(maxWidth: 900)
+                    .frame(maxWidth: .infinity)
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
@@ -121,47 +126,30 @@ struct AgentView: View {
     private var toolsHero: some View {
         HStack(spacing: Spacing.md) {
             VStack(alignment: .leading, spacing: Spacing.xs) {
-                HStack(spacing: Spacing.xs) {
-                    Image(systemName: "wand.and.stars")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Color.dianePrimary)
-                    Text("AI-POWERED")
-                        .font(.system(size: 9, weight: .bold, design: .rounded))
-                        .tracking(1.4)
-                        .foregroundStyle(Color.dianePrimary)
-                }
-                Text("Mental Wellness\nToolkit")
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color.dianeTextPrimary)
-                    .lineSpacing(2)
-                Text("\(allTools.count) evidence-based tools\ndesigned to support your growth.")
-                    .font(.dianeCaption)
-                    .foregroundStyle(Color.dianeTextSecondary)
-                    .lineSpacing(3)
-            }
-            Spacer()
-            ZStack {
-                Circle()
-                    .fill(LinearGradient.dianePrimary)
-                    .frame(width: 72, height: 72)
-                    .opacity(0.15)
-                Circle()
-                    .fill(LinearGradient.dianePrimary)
-                    .frame(width: 52, height: 52)
-                    .opacity(0.25)
-                Image(systemName: "wand.and.stars")
-                    .font(.system(size: 26, weight: .semibold))
+                Label("AI-powered", systemImage: "wand.and.stars")
+                    .font(.dianeCaption.weight(.bold))
+                    .tracking(1.4)
+                    .textCase(.uppercase)
                     .foregroundStyle(Color.dianePrimary)
+                Text("Mental Wellness Toolkit")
+                    .font(.dianeHeadline)
+                    .foregroundStyle(Color.dianeTextPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text("\(allTools.count) evidence-based tools designed to support your growth.")
+                    .font(.dianeBodySmall)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: Spacing.sm)
+            Image(systemName: "wand.and.stars")
+                .font(.dianeHeadline)
+                .foregroundStyle(Color.dianePrimary)
+                .frame(width: 64, height: 64)
+                .background(Color.dianePrimary.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
         }
         .padding(Spacing.lg)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .fill(Color.dianeSurface)
-                .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                    .strokeBorder(Color.dianeBorder, lineWidth: 1))
-        )
-        .dianeElevation(Elevation.low)
+        .dianeCardStyle()
     }
 
     // MARK: Category filter
@@ -174,7 +162,7 @@ struct AgentView: View {
                     categoryChip(label: cat.rawValue, icon: cat.icon, category: cat)
                 }
             }
-            .padding(.horizontal, Spacing.lg)
+            .padding(.horizontal, Layout.screenMargin)
             .padding(.vertical, Spacing.xs)
         }
     }
@@ -186,29 +174,35 @@ struct AgentView: View {
         Button {
             withAnimation(Motion.smooth) { selectedCategory = category }
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: Spacing.xs) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.dianeCaption.weight(.semibold))
+                    .accessibilityHidden(true)
                 Text(label)
                     .font(.dianeLabel)
             }
-            .foregroundStyle(isActive ? .white : Color.dianeTextSecondary)
+            // Tinted selection keeps text readable with every accent in both modes.
+            .foregroundStyle(isActive ? Color.dianeTextPrimary : Color.dianeTextSecondary)
             .padding(.horizontal, Spacing.md)
-            .padding(.vertical, Spacing.sm)
+            .frame(minHeight: 36)
             .background(
                 Capsule()
-                    .fill(isActive ? AnyShapeStyle(color) : AnyShapeStyle(Color.dianeSurface))
-                    .overlay(Capsule().strokeBorder(isActive ? Color.clear : Color.dianeBorder, lineWidth: 1))
+                    .fill(isActive ? color.opacity(0.16) : Color.dianeSurface)
+                    .overlay(Capsule().strokeBorder(isActive ? color : Color.dianeBorder,
+                                                    lineWidth: isActive ? 2 : 1))
             )
+            .frame(minHeight: Layout.minTapTarget)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .animation(Motion.default, value: isActive)
+        .buttonStyle(DianePressStyle())
+        .dianeAnimation(Motion.default, value: isActive)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     // MARK: Tool grid
 
     private var toolGrid: some View {
-        let columns = [GridItem(.flexible(), spacing: Spacing.sm), GridItem(.flexible(), spacing: Spacing.sm)]
+        let columns = [GridItem(.adaptive(minimum: 160), spacing: Spacing.sm, alignment: .top)]
         return LazyVGrid(columns: columns, spacing: Spacing.sm) {
             ForEach(displayedTools) { tool in
                 ToolGridCard(tool: tool) { activeTool = tool }
@@ -222,58 +216,54 @@ struct AgentView: View {
 private struct ToolGridCard: View {
     let tool: AgentToolMeta
     let onTap: () -> Void
+    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 168
 
     var body: some View {
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 HStack(alignment: .top) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: Radius.sm)
-                            .fill(tool.color.opacity(0.12))
-                            .frame(width: 40, height: 40)
-                        Image(systemName: tool.icon)
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(tool.color)
-                    }
+                    Image(systemName: tool.icon)
+                        .font(.dianeSubhead)
+                        .foregroundStyle(tool.color)
+                        .frame(width: 40, height: 40)
+                        .background(tool.color.opacity(0.14), in: RoundedRectangle.diane(Radius.sm))
+                        .accessibilityHidden(true)
                     Spacer()
                     Image(systemName: "arrow.up.right")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Color.dianeTextPlaceholder)
+                        .font(.dianeCaption.weight(.bold))
+                        .foregroundStyle(Color.dianeTextSecondary)
+                        .accessibilityHidden(true)
                 }
 
                 Text(tool.title)
                     .font(.dianeLabel)
                     .foregroundStyle(Color.dianeTextPrimary)
-                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(tool.subtitle)
-                    .font(.system(size: 10, weight: .regular, design: .rounded))
+                    .font(.dianeCaption)
                     .foregroundStyle(Color.dianeTextSecondary)
-                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Spacer()
+                Spacer(minLength: 0)
 
-                Text(tool.category.rawValue.uppercased())
-                    .font(.system(size: 8, weight: .bold, design: .rounded))
-                    .tracking(0.8)
-                    .foregroundStyle(tool.color.opacity(0.8))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(tool.color.opacity(0.10), in: Capsule())
+                Text(tool.category.rawValue)
+                    .font(.dianeCaption.weight(.semibold))
+                    .foregroundStyle(tool.color)
+                    .padding(.horizontal, Spacing.sm)
+                    .padding(.vertical, Spacing.xs / 2 + 1)
+                    .background(tool.color.opacity(0.12), in: Capsule())
             }
             .padding(Spacing.md)
-            .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
-                    .fill(Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
-            )
-            .dianeElevation(Elevation.low)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+            .dianeCardStyle()
+            .contentShape(RoundedRectangle.diane(Radius.lg))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DianePressStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens \(tool.title)")
     }
 }
 
@@ -295,15 +285,20 @@ struct AgentToolSheet: View {
 
                         if let err = vm.errorMessage {
                             DianeErrorBanner(message: err)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
                         }
 
                         toolBody
 
                         Spacer().frame(height: Spacing.xxl)
                     }
-                    .padding(.horizontal, Spacing.lg)
+                    .padding(.horizontal, Layout.screenMargin)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
+                    .dianeAnimation(Motion.default, value: vm.errorMessage)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -318,6 +313,8 @@ struct AgentToolSheet: View {
                 }
             }
         }
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(Radius.xl)
         .onDisappear { vm.clearResults() }
     }
 
@@ -359,20 +356,19 @@ struct AgentToolHeader: View {
 
     var body: some View {
         HStack(spacing: Spacing.md) {
-            ZStack {
-                RoundedRectangle(cornerRadius: Radius.md)
-                    .fill(color.opacity(0.12))
-                    .frame(width: 52, height: 52)
-                Image(systemName: icon)
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(color)
-            }
+            Image(systemName: icon)
+                .font(.dianeHeadline.weight(.semibold))
+                .foregroundStyle(color)
+                .frame(width: 56, height: 56)
+                .background(color.opacity(0.14), in: RoundedRectangle.diane(Radius.md))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text(title)
                     .font(.dianeSubhead)
                     .foregroundStyle(Color.dianeTextPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 Text(subtitle)
-                    .font(.dianeCaption)
+                    .font(.dianeBodySmall)
                     .foregroundStyle(Color.dianeTextSecondary)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -394,23 +390,19 @@ struct AgentResultCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            HStack(spacing: Spacing.xs) {
-                Image(systemName: icon)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(color)
-                Text(title)
-                    .font(.dianeLabel)
-                    .foregroundStyle(color)
-            }
+            Label(title, systemImage: icon)
+                .font(.dianeLabel)
+                .foregroundStyle(color)
+                .accessibilityAddTraits(.isHeader)
             content
         }
         .padding(Spacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
+            RoundedRectangle.diane(Radius.lg)
                 .fill(Color.dianeSurface)
-                .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                    .strokeBorder(color.opacity(0.25), lineWidth: 1.5))
+                .overlay(RoundedRectangle.diane(Radius.lg)
+                    .strokeBorder(color.opacity(0.45), lineWidth: 1.5))
         )
         .dianeElevation(Elevation.low)
         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -424,11 +416,11 @@ struct AgentBulletList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                HStack(alignment: .top, spacing: Spacing.sm) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
                     Circle()
                         .fill(color)
                         .frame(width: 6, height: 6)
-                        .padding(.top, 5)
+                        .accessibilityHidden(true)
                     Text(item)
                         .font(.dianeBody)
                         .foregroundStyle(Color.dianeTextPrimary)
@@ -446,17 +438,21 @@ struct AgentNumberedList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                HStack(alignment: .top, spacing: Spacing.sm) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
                     Text("\(i + 1)")
-                        .font(.dianeCaption)
-                        .foregroundStyle(.white)
-                        .frame(width: 22, height: 22)
-                        .background(color, in: Circle())
+                        .font(.dianeCaption.weight(.bold))
+                        // Number badge uses a tint so it stays readable for any accent.
+                        .foregroundStyle(color)
+                        .frame(width: 24, height: 24)
+                        .background(color.opacity(0.16), in: Circle())
+                        .accessibilityHidden(true)
                     Text(item)
                         .font(.dianeBody)
                         .foregroundStyle(Color.dianeTextPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Step \(i + 1): \(item)")
             }
         }
     }
@@ -465,10 +461,11 @@ struct AgentNumberedList: View {
 struct AgentSectionLabel: View {
     let text: String
     var body: some View {
-        Text(text.uppercased())
-            .font(.system(size: 9, weight: .bold, design: .rounded))
-            .tracking(1)
+        Text(text)
+            .font(.dianeLabel)
             .foregroundStyle(Color.dianeTextSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -477,12 +474,14 @@ extension View {
         self
             .font(.dianeBody)
             .foregroundStyle(Color.dianeTextPrimary)
+            .tint(Color.dianePrimary)
             .lineLimit(3...8)
             .padding(Spacing.md)
+            .frame(minHeight: 52, alignment: .topLeading)
             .background(
-                RoundedRectangle(cornerRadius: Radius.sm)
+                RoundedRectangle.diane(Radius.md)
                     .fill(Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.sm)
+                    .overlay(RoundedRectangle.diane(Radius.md)
                         .strokeBorder(Color.dianeBorder, lineWidth: 1))
             )
     }
@@ -504,7 +503,7 @@ private struct ProblemSolverTool: View {
             }
             .disabled(problem.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.solveResult {
-                AgentResultCard(title: "Your Action Plan", icon: "puzzlepiece.fill", color: Color(hex: "7B6CF0")) {
+                AgentResultCard(title: "Your Action Plan", icon: "puzzlepiece.fill", color: Color.dianePrimary) {
                     Text(r.plan)
                         .font(.dianeBody)
                         .foregroundStyle(Color.dianeTextPrimary)
@@ -532,8 +531,8 @@ private struct GoalBreakdownTool: View {
             }
             .disabled(goal.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.breakdownResult {
-                AgentResultCard(title: "Actionable Steps", icon: "list.bullet.clipboard.fill", color: Color(hex: "3A7FC1")) {
-                    AgentNumberedList(items: r.steps, color: Color(hex: "3A7FC1"))
+                AgentResultCard(title: "Actionable Steps", icon: "list.bullet.clipboard.fill", color: Color.dianeInfo) {
+                    AgentNumberedList(items: r.steps, color: Color.dianeInfo)
                 }
             }
         }
@@ -556,7 +555,7 @@ private struct CognitiveReframerTool: View {
             }
             .disabled(thought.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.reframerResult {
-                AgentResultCard(title: "Reframed Perspective", icon: "arrow.triangle.2.circlepath", color: Color(hex: "7B6CF0")) {
+                AgentResultCard(title: "Reframed Perspective", icon: "arrow.triangle.2.circlepath", color: Color.dianePrimary) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Original thought")
@@ -604,14 +603,14 @@ private struct DistortionDetectorTool: View {
             }
             .disabled(thought.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.distortionResult {
-                AgentResultCard(title: "Detected Distortions", icon: "exclamationmark.magnifyingglass", color: Color(hex: "E5534B")) {
+                AgentResultCard(title: "Detected Distortions", icon: "exclamationmark.magnifyingglass", color: Color.dianeError) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         ForEach(r.distortions) { d in
                             VStack(alignment: .leading, spacing: Spacing.xs) {
                                 HStack(spacing: Spacing.xs) {
                                     Image(systemName: "exclamationmark.circle.fill")
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(Color(hex: "E5534B"))
+                                        .font(.dianeCaption)
+                                        .foregroundStyle(Color.dianeError)
                                     Text(d.name)
                                         .font(.dianeLabel)
                                         .foregroundStyle(Color.dianeTextPrimary)
@@ -626,7 +625,7 @@ private struct DistortionDetectorTool: View {
                                     .lineSpacing(2)
                             }
                             .padding(Spacing.sm)
-                            .background(Color(hex: "E5534B").opacity(0.06), in: RoundedRectangle(cornerRadius: Radius.sm))
+                            .background(Color.dianeError.opacity(0.06), in: RoundedRectangle.diane(Radius.sm))
                         }
                         if !r.summary.isEmpty {
                             Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
@@ -658,16 +657,16 @@ private struct ThoughtChallengerTool: View {
             }
             .disabled(thought.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.challengerResult {
-                AgentResultCard(title: "Evidence Review", icon: "scale.3d", color: Color(hex: "7B6CF0")) {
+                AgentResultCard(title: "Evidence Review", icon: "scale.3d", color: Color.dianePrimary) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Evidence supporting this thought")
-                            AgentBulletList(items: r.evidence_for, color: Color(hex: "E5534B"))
+                            AgentBulletList(items: r.evidence_for, color: Color.dianeError)
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Evidence against this thought")
-                            AgentBulletList(items: r.evidence_against, color: Color(hex: "3DAD78"))
+                            AgentBulletList(items: r.evidence_against, color: Color.dianeSuccess)
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -707,10 +706,10 @@ private struct DecisionMatrixTool: View {
                     if !trimmed.isEmpty { options.append(trimmed); optionText = "" }
                 } label: {
                     Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 28))
+                        .font(.dianeHeadline)
                         .foregroundStyle(Color.dianePrimary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DianePressStyle(minTarget: true))
                 .disabled(optionText.trimmingCharacters(in: .whitespaces).isEmpty)
             }
 
@@ -724,15 +723,15 @@ private struct DecisionMatrixTool: View {
                             Spacer()
                             Button { options.remove(at: i) } label: {
                                 Image(systemName: "xmark.circle")
-                                    .font(.system(size: 14))
+                                    .font(.dianeBodySmall)
                                     .foregroundStyle(Color.dianeTextSecondary)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(DianePressStyle(minTarget: true))
                         }
                     }
                 }
                 .padding(Spacing.sm)
-                .background(Color.dianeSurface, in: RoundedRectangle(cornerRadius: Radius.sm))
+                .background(Color.dianeSurface, in: RoundedRectangle.diane(Radius.sm))
             }
 
             DianePrimaryButton("Build Matrix", isLoading: vm.isLoading) {
@@ -741,7 +740,7 @@ private struct DecisionMatrixTool: View {
             .disabled(decision.trimmingCharacters(in: .whitespaces).isEmpty || options.count < 2)
 
             if let r = vm.decisionResult {
-                AgentResultCard(title: "Decision Analysis", icon: "tablecells.fill", color: Color(hex: "7B6CF0")) {
+                AgentResultCard(title: "Decision Analysis", icon: "tablecells.fill", color: Color.dianePrimary) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         ForEach(r.matrix) { opt in
                             VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -752,30 +751,30 @@ private struct DecisionMatrixTool: View {
                                     Spacer()
                                     Text("Score: \(String(format: "%.1f", opt.score))")
                                         .font(.dianeCaption)
-                                        .foregroundStyle(Color(hex: "7B6CF0"))
+                                        .foregroundStyle(Color.dianePrimary)
                                         .padding(.horizontal, Spacing.sm)
                                         .padding(.vertical, 2)
-                                        .background(Color(hex: "7B6CF0").opacity(0.10), in: Capsule())
+                                        .background(Color.dianePrimary.opacity(0.10), in: Capsule())
                                 }
                                 HStack(alignment: .top, spacing: Spacing.md) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         AgentSectionLabel(text: "Pros")
-                                        AgentBulletList(items: opt.pros, color: Color(hex: "3DAD78"))
+                                        AgentBulletList(items: opt.pros, color: Color.dianeSuccess)
                                     }
                                     VStack(alignment: .leading, spacing: 4) {
                                         AgentSectionLabel(text: "Cons")
-                                        AgentBulletList(items: opt.cons, color: Color(hex: "E5534B"))
+                                        AgentBulletList(items: opt.cons, color: Color.dianeError)
                                     }
                                 }
                             }
                             .padding(Spacing.sm)
-                            .background(Color.dianeSurfaceRaised, in: RoundedRectangle(cornerRadius: Radius.sm))
+                            .background(Color.dianeSurfaceRaised, in: RoundedRectangle.diane(Radius.sm))
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         HStack(spacing: Spacing.xs) {
                             Image(systemName: "lightbulb.fill")
-                                .font(.system(size: 13))
-                                .foregroundStyle(Color(hex: "C98A1A"))
+                                .font(.dianeBodySmall)
+                                .foregroundStyle(Color.dianeWarning)
                             Text(r.recommendation)
                                 .font(.dianeBodySmall)
                                 .foregroundStyle(Color.dianeTextPrimary)
@@ -806,10 +805,10 @@ private struct PatternAnalyzerTool: View {
                     if !t.isEmpty { entries.append(t); entryText = "" }
                 } label: {
                     Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 28))
+                        .font(.dianeHeadline)
                         .foregroundStyle(Color.dianePrimary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DianePressStyle(minTarget: true))
                 .disabled(entryText.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             if !entries.isEmpty {
@@ -823,34 +822,34 @@ private struct PatternAnalyzerTool: View {
                             Spacer()
                             Button { entries.remove(at: i) } label: {
                                 Image(systemName: "xmark.circle")
-                                    .font(.system(size: 13))
+                                    .font(.dianeBodySmall)
                                     .foregroundStyle(Color.dianeTextSecondary)
-                            }.buttonStyle(.plain)
+                            }.buttonStyle(DianePressStyle(minTarget: true))
                         }
                     }
                 }
                 .padding(Spacing.sm)
-                .background(Color.dianeSurface, in: RoundedRectangle(cornerRadius: Radius.sm))
+                .background(Color.dianeSurface, in: RoundedRectangle.diane(Radius.sm))
             }
             DianePrimaryButton("Analyse Patterns", isLoading: vm.isLoading) {
                 Task { await vm.analyzePatterns(entries) }
             }
             .disabled(entries.count < 3)
             if let r = vm.patternResult {
-                AgentResultCard(title: "Patterns Detected", icon: "waveform.path.ecg", color: Color(hex: "7B6CF0")) {
+                AgentResultCard(title: "Patterns Detected", icon: "waveform.path.ecg", color: Color.dianePrimary) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Recurring patterns")
-                            AgentBulletList(items: r.patterns, color: Color(hex: "7B6CF0"))
+                            AgentBulletList(items: r.patterns, color: Color.dianePrimary)
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Key insights")
-                            AgentBulletList(items: r.insights, color: Color(hex: "3A7FC1"))
+                            AgentBulletList(items: r.insights, color: Color.dianeInfo)
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         HStack(spacing: Spacing.xs) {
-                            Image(systemName: "lightbulb.fill").font(.system(size: 13)).foregroundStyle(Color(hex: "C98A1A"))
+                            Image(systemName: "lightbulb.fill").font(.dianeBodySmall).foregroundStyle(Color.dianeWarning)
                             Text(r.recommendation).font(.dianeBodySmall).foregroundStyle(Color.dianeTextPrimary).lineSpacing(3)
                         }
                     }
@@ -876,25 +875,25 @@ private struct MicroStepTool: View {
             }
             .disabled(goal.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.microStepResult {
-                AgentResultCard(title: "Your Micro Steps", icon: "figure.walk", color: Color(hex: "3A7FC1")) {
+                AgentResultCard(title: "Your Micro Steps", icon: "figure.walk", color: Color.dianeInfo) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Start here — right now")
                             HStack(spacing: Spacing.sm) {
                                 Image(systemName: "bolt.fill")
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(Color(hex: "3A7FC1"))
+                                    .font(.dianeBodySmall)
+                                    .foregroundStyle(Color.dianeInfo)
                                 Text(r.first_action)
                                     .font(.dianeSubhead)
                                     .foregroundStyle(Color.dianeTextPrimary)
                             }
                             .padding(Spacing.sm)
-                            .background(Color(hex: "3A7FC1").opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.sm))
+                            .background(Color.dianeInfo.opacity(0.08), in: RoundedRectangle.diane(Radius.sm))
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Build from here")
-                            AgentNumberedList(items: r.micro_steps, color: Color(hex: "3A7FC1"))
+                            AgentNumberedList(items: r.micro_steps, color: Color.dianeInfo)
                         }
                     }
                 }
@@ -930,7 +929,7 @@ private struct HabitArchitectTool: View {
                                     .overlay(Capsule().strokeBorder(frequency == f ? Color.clear : Color.dianeBorder, lineWidth: 1))
                             )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(DianePressStyle(minTarget: true))
                 }
             }
             DianePrimaryButton("Design My Habit", isLoading: vm.isLoading) {
@@ -938,14 +937,14 @@ private struct HabitArchitectTool: View {
             }
             .disabled(habit.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.habitResult {
-                AgentResultCard(title: "Habit Blueprint", icon: "checkmark.seal.fill", color: Color(hex: "3A7FC1")) {
+                AgentResultCard(title: "Habit Blueprint", icon: "checkmark.seal.fill", color: Color.dianeInfo) {
                     VStack(alignment: .leading, spacing: Spacing.sm) {
-                        habitRow(label: "Cue", value: r.cue, icon: "bell.fill", color: Color(hex: "C98A1A"))
-                        habitRow(label: "Routine", value: r.routine, icon: "arrow.clockwise", color: Color(hex: "3A7FC1"))
-                        habitRow(label: "Reward", value: r.reward, icon: "star.fill", color: Color(hex: "3DAD78"))
+                        habitRow(label: "Cue", value: r.cue, icon: "bell.fill", color: Color.dianeWarning)
+                        habitRow(label: "Routine", value: r.routine, icon: "arrow.clockwise", color: Color.dianeInfo)
+                        habitRow(label: "Reward", value: r.reward, icon: "star.fill", color: Color.dianeSuccess)
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         AgentSectionLabel(text: "Weekly schedule")
-                        AgentBulletList(items: r.schedule, color: Color(hex: "3A7FC1"))
+                        AgentBulletList(items: r.schedule, color: Color.dianeInfo)
                     }
                 }
             }
@@ -954,7 +953,7 @@ private struct HabitArchitectTool: View {
 
     private func habitRow(label: String, value: String, icon: String, color: Color) -> some View {
         HStack(alignment: .top, spacing: Spacing.sm) {
-            Image(systemName: icon).font(.system(size: 13)).foregroundStyle(color).frame(width: 20)
+            Image(systemName: icon).font(.dianeBodySmall).foregroundStyle(color).frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).font(.dianeCaption).foregroundStyle(Color.dianeTextSecondary)
                 Text(value).font(.dianeBody).foregroundStyle(Color.dianeTextPrimary).lineSpacing(2)
@@ -986,7 +985,7 @@ private struct ValuesClarifierTool: View {
                                     Capsule().fill(lifeArea == area ? AnyShapeStyle(LinearGradient.dianePrimary) : AnyShapeStyle(Color.dianeSurface))
                                         .overlay(Capsule().strokeBorder(lifeArea == area ? Color.clear : Color.dianeBorder, lineWidth: 1))
                                 )
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(DianePressStyle(minTarget: true))
                     }
                 }
                 .padding(.vertical, Spacing.xs)
@@ -998,7 +997,7 @@ private struct ValuesClarifierTool: View {
             }
             .disabled(lifeArea.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.valuesResult {
-                AgentResultCard(title: "Your Core Values", icon: "star.fill", color: Color(hex: "3A7FC1")) {
+                AgentResultCard(title: "Your Core Values", icon: "star.fill", color: Color.dianeInfo) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Core values identified")
@@ -1006,21 +1005,21 @@ private struct ValuesClarifierTool: View {
                                 ForEach(r.core_values, id: \.self) { v in
                                     Text(v)
                                         .font(.dianeCaption)
-                                        .foregroundStyle(Color(hex: "3A7FC1"))
+                                        .foregroundStyle(Color.dianeInfo)
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, Spacing.xs)
-                                        .background(Color(hex: "3A7FC1").opacity(0.10), in: RoundedRectangle(cornerRadius: Radius.xs))
+                                        .background(Color.dianeInfo.opacity(0.10), in: RoundedRectangle.diane(Radius.xs))
                                 }
                             }
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Reflection questions")
-                            AgentNumberedList(items: r.reflection_questions, color: Color(hex: "3A7FC1"))
+                            AgentNumberedList(items: r.reflection_questions, color: Color.dianeInfo)
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         HStack(spacing: Spacing.xs) {
-                            Image(systemName: "lightbulb.fill").font(.system(size: 13)).foregroundStyle(Color(hex: "C98A1A"))
+                            Image(systemName: "lightbulb.fill").font(.dianeBodySmall).foregroundStyle(Color.dianeWarning)
                             Text(r.alignment_tip).font(.dianeBodySmall).foregroundStyle(Color.dianeTextPrimary).lineSpacing(3)
                         }
                     }
@@ -1047,31 +1046,31 @@ private struct GroundingGuideTool: View {
                             Text(t).font(.dianeBody).foregroundStyle(Color.dianeTextPrimary)
                             Spacer()
                             Image(systemName: technique == t ? "checkmark.circle.fill" : "circle")
-                                .font(.system(size: 18))
-                                .foregroundStyle(technique == t ? Color(hex: "C0396B") : Color.dianeBorder)
+                                .font(.dianeSubhead)
+                                .foregroundStyle(technique == t ? Color.dianePink : Color.dianeBorder)
                         }
                         .padding(.horizontal, Spacing.md)
-                        .frame(height: 48)
+                        .frame(minHeight: 48)
                         .background(
-                            RoundedRectangle(cornerRadius: Radius.sm)
-                                .fill(technique == t ? Color(hex: "C0396B").opacity(0.06) : Color.dianeSurface)
-                                .overlay(RoundedRectangle(cornerRadius: Radius.sm)
-                                    .strokeBorder(technique == t ? Color(hex: "C0396B").opacity(0.4) : Color.dianeBorder, lineWidth: technique == t ? 1.5 : 1))
+                            RoundedRectangle.diane(Radius.sm)
+                                .fill(technique == t ? Color.dianePink.opacity(0.06) : Color.dianeSurface)
+                                .overlay(RoundedRectangle.diane(Radius.sm)
+                                    .strokeBorder(technique == t ? Color.dianePink.opacity(0.4) : Color.dianeBorder, lineWidth: technique == t ? 1.5 : 1))
                         )
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(DianePressStyle(minTarget: true))
                 }
             }
             DianePrimaryButton("Guide Me Through It", isLoading: vm.isLoading) {
                 Task { await vm.getGroundingGuide(technique) }
             }
             if let r = vm.groundingResult {
-                AgentResultCard(title: r.technique, icon: "leaf.fill", color: Color(hex: "C0396B")) {
+                AgentResultCard(title: r.technique, icon: "leaf.fill", color: Color.dianePink) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         HStack(spacing: Spacing.xs) {
-                            Image(systemName: "clock").font(.system(size: 11)).foregroundStyle(Color.dianeTextSecondary)
+                            Image(systemName: "clock").font(.dianeCaption).foregroundStyle(Color.dianeTextSecondary)
                             Text(r.duration).font(.dianeCaption).foregroundStyle(Color.dianeTextSecondary)
                         }
-                        AgentNumberedList(items: r.steps, color: Color(hex: "C0396B"))
+                        AgentNumberedList(items: r.steps, color: Color.dianePink)
                     }
                 }
             }
@@ -1099,30 +1098,30 @@ private struct BreathingPacerTool: View {
                             Text(p).font(.dianeBody).foregroundStyle(Color.dianeTextPrimary)
                             Spacer()
                             Image(systemName: pattern == p ? "checkmark.circle.fill" : "circle")
-                                .font(.system(size: 18))
-                                .foregroundStyle(pattern == p ? Color(hex: "C0396B") : Color.dianeBorder)
+                                .font(.dianeSubhead)
+                                .foregroundStyle(pattern == p ? Color.dianePink : Color.dianeBorder)
                         }
-                        .padding(.horizontal, Spacing.md).frame(height: 48)
+                        .padding(.horizontal, Spacing.md).frame(minHeight: 48)
                         .background(
-                            RoundedRectangle(cornerRadius: Radius.sm)
-                                .fill(pattern == p ? Color(hex: "C0396B").opacity(0.06) : Color.dianeSurface)
-                                .overlay(RoundedRectangle(cornerRadius: Radius.sm)
-                                    .strokeBorder(pattern == p ? Color(hex: "C0396B").opacity(0.4) : Color.dianeBorder, lineWidth: pattern == p ? 1.5 : 1))
+                            RoundedRectangle.diane(Radius.sm)
+                                .fill(pattern == p ? Color.dianePink.opacity(0.06) : Color.dianeSurface)
+                                .overlay(RoundedRectangle.diane(Radius.sm)
+                                    .strokeBorder(pattern == p ? Color.dianePink.opacity(0.4) : Color.dianeBorder, lineWidth: pattern == p ? 1.5 : 1))
                         )
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(DianePressStyle(minTarget: true))
                 }
             }
             DianePrimaryButton("Load Pattern", isLoading: vm.isLoading) {
                 Task { await vm.getBreathingPattern(pattern) }
             }
             if let r = vm.breathingResult {
-                AgentResultCard(title: r.pattern, icon: "wind", color: Color(hex: "C0396B")) {
+                AgentResultCard(title: r.pattern, icon: "wind", color: Color.dianePink) {
                     VStack(spacing: Spacing.md) {
                         HStack(spacing: 0) {
-                            breathStat(label: "Inhale", value: "\(r.inhale)s", color: Color(hex: "3A7FC1"))
-                            if r.hold > 0 { breathStat(label: "Hold", value: "\(r.hold)s", color: Color(hex: "C98A1A")) }
-                            breathStat(label: "Exhale", value: "\(r.exhale)s", color: Color(hex: "3DAD78"))
-                            breathStat(label: "Cycles", value: "\(r.cycles)", color: Color(hex: "C0396B"))
+                            breathStat(label: "Inhale", value: "\(r.inhale)s", color: Color.dianeInfo)
+                            if r.hold > 0 { breathStat(label: "Hold", value: "\(r.hold)s", color: Color.dianeWarning) }
+                            breathStat(label: "Exhale", value: "\(r.exhale)s", color: Color.dianeSuccess)
+                            breathStat(label: "Cycles", value: "\(r.cycles)", color: Color.dianePink)
                         }
                         Text(r.benefit)
                             .font(.dianeBodySmall)
@@ -1139,7 +1138,7 @@ private struct BreathingPacerTool: View {
 
     private func breathStat(label: String, value: String, color: Color) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(size: 18, weight: .bold, design: .rounded)).foregroundStyle(color)
+            Text(value).font(.dianeSubhead.weight(.bold)).foregroundStyle(color)
             Text(label).font(.dianeCaption).foregroundStyle(Color.dianeTextSecondary)
         }.frame(maxWidth: .infinity)
     }
@@ -1161,31 +1160,31 @@ private struct EmotionWheelTool: View {
             }
             .disabled(feeling.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.emotionWheelResult {
-                AgentResultCard(title: "Emotion Map", icon: "circle.hexagongrid.fill", color: Color(hex: "C0396B")) {
+                AgentResultCard(title: "Emotion Map", icon: "circle.hexagongrid.fill", color: Color.dianePink) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         HStack(spacing: Spacing.sm) {
-                            Image(systemName: "circle.fill").font(.system(size: 10)).foregroundStyle(Color(hex: "C0396B"))
+                            Image(systemName: "circle.fill").font(.dianeCaption).foregroundStyle(Color.dianePink)
                             Text("Core emotion: \(r.core_emotion)").font(.dianeSubhead).foregroundStyle(Color.dianeTextPrimary)
                         }
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Secondary emotions")
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Spacing.xs) {
                                 ForEach(r.secondary_emotions, id: \.self) { e in
-                                    Text(e).font(.dianeCaption).foregroundStyle(Color(hex: "C0396B"))
+                                    Text(e).font(.dianeCaption).foregroundStyle(Color.dianePink)
                                         .frame(maxWidth: .infinity).padding(.vertical, Spacing.xs)
-                                        .background(Color(hex: "C0396B").opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.xs))
+                                        .background(Color.dianePink.opacity(0.08), in: RoundedRectangle.diane(Radius.xs))
                                 }
                             }
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Body sensations")
-                            AgentBulletList(items: r.body_sensations, color: Color(hex: "C0396B"))
+                            AgentBulletList(items: r.body_sensations, color: Color.dianePink)
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Suggested actions")
-                            AgentBulletList(items: r.suggested_actions, color: Color(hex: "3DAD78"))
+                            AgentBulletList(items: r.suggested_actions, color: Color.dianeSuccess)
                         }
                     }
                 }
@@ -1210,15 +1209,15 @@ private struct MoodLoggerTool: View {
             }
             .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.emotionResult {
-                AgentResultCard(title: "Mood Analysis", icon: "chart.line.uptrend.xyaxis", color: Color(hex: "C0396B")) {
+                AgentResultCard(title: "Mood Analysis", icon: "chart.line.uptrend.xyaxis", color: Color.dianePink) {
                     VStack(spacing: Spacing.md) {
                         HStack(spacing: 0) {
-                            moodMetric(label: "Emotion", value: r.emotion.capitalized, color: Color(hex: "C0396B"))
+                            moodMetric(label: "Emotion", value: r.emotion.capitalized, color: Color.dianePink)
                             moodMetric(label: "Mood Score", value: "\(r.moodScore)/10", color: moodColor(for: r.moodScore))
                         }
                         HStack(spacing: 0) {
-                            moodMetric(label: "Valence", value: String(format: "%.2f", r.valence), color: r.valence >= 0 ? .dianeMoodHigh : .dianeMoodLow)
-                            moodMetric(label: "Arousal", value: String(format: "%.2f", r.arousal), color: .dianeMoodMid)
+                            moodMetric(label: "Valence", value: String(format: "%.2f", r.valence), color: r.valence >= 0 ? Color.dianeMoodHigh : Color.dianeMoodLow)
+                            moodMetric(label: "Arousal", value: String(format: "%.2f", r.arousal), color: Color.dianeMoodMid)
                         }
                     }
                 }
@@ -1228,7 +1227,7 @@ private struct MoodLoggerTool: View {
 
     private func moodMetric(label: String, value: String, color: Color) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(color)
+            Text(value).font(.dianeSubhead.weight(.bold)).foregroundStyle(color)
             Text(label).font(.dianeCaption).foregroundStyle(Color.dianeTextSecondary)
         }.frame(maxWidth: .infinity)
     }
@@ -1254,7 +1253,7 @@ private struct TriggerTrackerTool: View {
             }
             .disabled(situation.trimmingCharacters(in: .whitespaces).isEmpty || reaction.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.triggerResult {
-                AgentResultCard(title: "Trigger Analysis", icon: "bolt.heart.fill", color: Color(hex: "C0396B")) {
+                AgentResultCard(title: "Trigger Analysis", icon: "bolt.heart.fill", color: Color.dianePink) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Core trigger identified")
@@ -1268,7 +1267,7 @@ private struct TriggerTrackerTool: View {
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Coping strategies")
-                            AgentNumberedList(items: r.coping_strategies, color: Color(hex: "3DAD78"))
+                            AgentNumberedList(items: r.coping_strategies, color: Color.dianeSuccess)
                         }
                     }
                 }
@@ -1302,7 +1301,7 @@ private struct BoundaryScriptTool: View {
                                     Capsule().fill(relationship == r ? AnyShapeStyle(LinearGradient.dianePrimary) : AnyShapeStyle(Color.dianeSurface))
                                         .overlay(Capsule().strokeBorder(relationship == r ? Color.clear : Color.dianeBorder, lineWidth: 1))
                                 )
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(DianePressStyle(minTarget: true))
                     }
                 }.padding(.vertical, Spacing.xs)
             }
@@ -1311,23 +1310,23 @@ private struct BoundaryScriptTool: View {
             }
             .disabled(situation.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.boundaryResult {
-                AgentResultCard(title: "Boundary Scripts", icon: "shield.fill", color: Color(hex: "3DAD78")) {
+                AgentResultCard(title: "Boundary Scripts", icon: "shield.fill", color: Color.dianeSuccess) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         ForEach(r.scripts) { script in
                             VStack(alignment: .leading, spacing: Spacing.xs) {
                                 Text(script.tone.uppercased())
-                                    .font(.system(size: 9, weight: .bold, design: .rounded)).tracking(1)
-                                    .foregroundStyle(Color(hex: "3DAD78"))
+                                    .font(.dianeCaption.weight(.bold)).tracking(1)
+                                    .foregroundStyle(Color.dianeSuccess)
                                 Text("\"\(script.script)\"")
                                     .font(.dianeBody).foregroundStyle(Color.dianeTextPrimary)
                                     .italic().lineSpacing(3)
                             }
                             .padding(Spacing.sm)
-                            .background(Color(hex: "3DAD78").opacity(0.06), in: RoundedRectangle(cornerRadius: Radius.sm))
+                            .background(Color.dianeSuccess.opacity(0.06), in: RoundedRectangle.diane(Radius.sm))
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         HStack(spacing: Spacing.xs) {
-                            Image(systemName: "lightbulb.fill").font(.system(size: 13)).foregroundStyle(Color(hex: "C98A1A"))
+                            Image(systemName: "lightbulb.fill").font(.dianeBodySmall).foregroundStyle(Color.dianeWarning)
                             Text(r.tip).font(.dianeBodySmall).foregroundStyle(Color.dianeTextPrimary).lineSpacing(3)
                         }
                     }
@@ -1357,7 +1356,7 @@ private struct ConflictMediatorTool: View {
             }
             .disabled(yourPerspective.trimmingCharacters(in: .whitespaces).isEmpty || theirPerspective.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.conflictResult {
-                AgentResultCard(title: "Mediation Insights", icon: "arrow.triangle.2.circlepath", color: Color(hex: "3DAD78")) {
+                AgentResultCard(title: "Mediation Insights", icon: "arrow.triangle.2.circlepath", color: Color.dianeSuccess) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Common ground")
@@ -1367,17 +1366,17 @@ private struct ConflictMediatorTool: View {
                         HStack(alignment: .top, spacing: Spacing.md) {
                             VStack(alignment: .leading, spacing: Spacing.xs) {
                                 AgentSectionLabel(text: "Your needs")
-                                AgentBulletList(items: r.your_needs, color: Color(hex: "3A7FC1"))
+                                AgentBulletList(items: r.your_needs, color: Color.dianeInfo)
                             }
                             VStack(alignment: .leading, spacing: Spacing.xs) {
                                 AgentSectionLabel(text: "Their needs")
-                                AgentBulletList(items: r.their_needs, color: Color(hex: "C0396B"))
+                                AgentBulletList(items: r.their_needs, color: Color.dianePink)
                             }
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Resolution steps")
-                            AgentNumberedList(items: r.resolution_steps, color: Color(hex: "3DAD78"))
+                            AgentNumberedList(items: r.resolution_steps, color: Color.dianeSuccess)
                         }
                     }
                 }
@@ -1407,7 +1406,7 @@ private struct GuidedJournalerTool: View {
                                     Capsule().fill(theme == t ? AnyShapeStyle(LinearGradient.dianePrimary) : AnyShapeStyle(Color.dianeSurface))
                                         .overlay(Capsule().strokeBorder(theme == t ? Color.clear : Color.dianeBorder, lineWidth: 1))
                                 )
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(DianePressStyle(minTarget: true))
                     }
                 }.padding(.vertical, Spacing.xs)
             }
@@ -1418,12 +1417,12 @@ private struct GuidedJournalerTool: View {
             }
             .disabled(theme.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.journalResult {
-                AgentResultCard(title: "Journal Prompts", icon: "pencil.and.list.clipboard", color: Color(hex: "C98A1A")) {
+                AgentResultCard(title: "Journal Prompts", icon: "pencil.and.list.clipboard", color: Color.dianeWarning) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
-                        AgentNumberedList(items: r.prompts, color: Color(hex: "C98A1A"))
+                        AgentNumberedList(items: r.prompts, color: Color.dianeWarning)
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         HStack(spacing: Spacing.xs) {
-                            Image(systemName: "lightbulb.fill").font(.system(size: 13)).foregroundStyle(Color(hex: "C98A1A"))
+                            Image(systemName: "lightbulb.fill").font(.dianeBodySmall).foregroundStyle(Color.dianeWarning)
                             Text(r.reflection_tip).font(.dianeBodySmall).foregroundStyle(Color.dianeTextPrimary).lineSpacing(3)
                         }
                     }
@@ -1458,7 +1457,7 @@ private struct SleepHygieneTool: View {
                                     Capsule().fill(bedtime == t ? AnyShapeStyle(LinearGradient.dianePrimary) : AnyShapeStyle(Color.dianeSurface))
                                         .overlay(Capsule().strokeBorder(bedtime == t ? Color.clear : Color.dianeBorder, lineWidth: 1))
                                 )
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(DianePressStyle(minTarget: true))
                     }
                 }.padding(.vertical, Spacing.xs)
             }
@@ -1467,16 +1466,16 @@ private struct SleepHygieneTool: View {
             }
             .disabled(issues.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.sleepResult {
-                AgentResultCard(title: "Sleep Hygiene Plan", icon: "moon.zzz.fill", color: Color(hex: "C98A1A")) {
+                AgentResultCard(title: "Sleep Hygiene Plan", icon: "moon.zzz.fill", color: Color.dianeWarning) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
-                        sleepSection(title: "Wind-Down Routine", items: r.wind_down_routine, icon: "moon.fill", color: Color(hex: "7B6CF0"))
+                        sleepSection(title: "Wind-Down Routine", items: r.wind_down_routine, icon: "moon.fill", color: Color.dianePrimary)
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
-                        sleepSection(title: "Sleep Environment", items: r.environment_tips, icon: "bed.double.fill", color: Color(hex: "3A7FC1"))
+                        sleepSection(title: "Sleep Environment", items: r.environment_tips, icon: "bed.double.fill", color: Color.dianeInfo)
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
-                        sleepSection(title: "Morning Anchors", items: r.morning_anchors, icon: "sunrise.fill", color: Color(hex: "C98A1A"))
+                        sleepSection(title: "Morning Anchors", items: r.morning_anchors, icon: "sunrise.fill", color: Color.dianeWarning)
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         HStack(spacing: Spacing.xs) {
-                            Image(systemName: "clock.fill").font(.system(size: 13)).foregroundStyle(Color(hex: "3DAD78"))
+                            Image(systemName: "clock.fill").font(.dianeBodySmall).foregroundStyle(Color.dianeSuccess)
                             Text(r.schedule).font(.dianeBodySmall).foregroundStyle(Color.dianeTextPrimary).lineSpacing(3)
                         }
                     }
@@ -1488,7 +1487,7 @@ private struct SleepHygieneTool: View {
     private func sleepSection(title: String, items: [String], icon: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             HStack(spacing: Spacing.xs) {
-                Image(systemName: icon).font(.system(size: 12)).foregroundStyle(color)
+                Image(systemName: icon).font(.dianeCaption).foregroundStyle(color)
                 AgentSectionLabel(text: title)
             }
             AgentBulletList(items: items, color: color)
@@ -1507,20 +1506,20 @@ private struct CrisisEscalatorTool: View {
             // Safety notice
             HStack(spacing: Spacing.sm) {
                 Image(systemName: "cross.case.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color(hex: "E5534B"))
+                    .font(.dianeBodySmall.weight(.semibold))
+                    .foregroundStyle(Color.dianeError)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("If you are in immediate danger, call emergency services (911 / 999) now.")
                         .font(.dianeLabel)
-                        .foregroundStyle(Color(hex: "E5534B"))
+                        .foregroundStyle(Color.dianeError)
                     Text("This tool provides guidance — it is not a substitute for emergency services.")
                         .font(.dianeCaption)
                         .foregroundStyle(Color.dianeTextSecondary)
                 }
             }
             .padding(Spacing.md)
-            .background(Color(hex: "E5534B").opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.sm))
-            .overlay(RoundedRectangle(cornerRadius: Radius.sm).strokeBorder(Color(hex: "E5534B").opacity(0.30), lineWidth: 1))
+            .background(Color.dianeError.opacity(0.08), in: RoundedRectangle.diane(Radius.sm))
+            .overlay(RoundedRectangle.diane(Radius.sm).strokeBorder(Color.dianeError.opacity(0.30), lineWidth: 1))
 
             AgentSectionLabel(text: "Describe what you're experiencing right now")
             TextField("e.g. I'm feeling overwhelmed and having thoughts of harming myself. I don't know what to do…", text: $situation, axis: .vertical)
@@ -1530,35 +1529,35 @@ private struct CrisisEscalatorTool: View {
             }
             .disabled(situation.trimmingCharacters(in: .whitespaces).isEmpty)
             if let r = vm.crisisResult {
-                AgentResultCard(title: "Crisis Support Plan", icon: "cross.case.fill", color: Color(hex: "E5534B")) {
+                AgentResultCard(title: "Crisis Support Plan", icon: "cross.case.fill", color: Color.dianeError) {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         HStack(spacing: Spacing.xs) {
                             Text("Risk Level:").font(.dianeLabel).foregroundStyle(Color.dianeTextSecondary)
                             Text(r.risk_level.capitalized)
                                 .font(.dianeLabel)
-                                .foregroundStyle(Color(hex: "E5534B"))
+                                .foregroundStyle(Color.dianeError)
                                 .padding(.horizontal, Spacing.sm).padding(.vertical, 2)
-                                .background(Color(hex: "E5534B").opacity(0.10), in: Capsule())
+                                .background(Color.dianeError.opacity(0.10), in: Capsule())
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Immediate steps")
-                            AgentNumberedList(items: r.immediate_steps, color: Color(hex: "E5534B"))
+                            AgentNumberedList(items: r.immediate_steps, color: Color.dianeError)
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             AgentSectionLabel(text: "Crisis resources")
                             ForEach(r.resources) { res in
                                 HStack(alignment: .top, spacing: Spacing.sm) {
-                                    Image(systemName: "phone.fill").font(.system(size: 12)).foregroundStyle(Color(hex: "3DAD78")).frame(width: 18)
+                                    Image(systemName: "phone.fill").font(.dianeCaption).foregroundStyle(Color.dianeSuccess).frame(width: 18)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(res.name).font(.dianeLabel).foregroundStyle(Color.dianeTextPrimary)
-                                        Text(res.contact).font(.dianeBody).foregroundStyle(Color(hex: "3DAD78"))
+                                        Text(res.contact).font(.dianeBody).foregroundStyle(Color.dianeSuccess)
                                         Text(res.available).font(.dianeCaption).foregroundStyle(Color.dianeTextSecondary)
                                     }
                                 }
                                 .padding(Spacing.sm)
-                                .background(Color(hex: "3DAD78").opacity(0.06), in: RoundedRectangle(cornerRadius: Radius.sm))
+                                .background(Color.dianeSuccess.opacity(0.06), in: RoundedRectangle.diane(Radius.sm))
                             }
                         }
                         Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)

@@ -20,7 +20,7 @@ struct AuthView: View {
                     ))
             }
         }
-        .animation(Motion.smooth, value: showRegister)
+        .dianeAnimation(Motion.smooth, value: showRegister)
     }
 }
 
@@ -29,7 +29,7 @@ struct AuthView: View {
 
 private struct AppIconLogo: View {
     @AppStorage("dianeColorScheme") private var scheme: String = "dark"
-    private let size: CGFloat = 80
+    private let size: CGFloat = 88
 
     var body: some View {
         Image(scheme == "dark" ? "logo-b" : "logo-w")
@@ -37,35 +37,136 @@ private struct AppIconLogo: View {
             .scaledToFill()
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: size * 0.2237, style: .continuous))
+            .dianeElevation(Elevation.mid)
+            .accessibilityHidden(true)
     }
 }
 
 // MARK: - Auth Field
-// Apple-style: filled background, no border, generous height
+// Filled (no border) like iOS Settings fields. Violet ring while focused.
 
 private struct AuthField: View {
     let placeholder: String
     @Binding var text: String
     var isSecure: Bool = false
     var keyboard: UIKeyboardType = .default
+    var contentType: UITextContentType? = nil
+    var capitalization: TextInputAutocapitalization = .never
+    var submitLabel: SubmitLabel = .next
+    var isFocused: Bool = false
 
     var body: some View {
         Group {
             if isSecure {
-                SecureField(placeholder, text: $text)
+                SecureField("", text: $text, prompt: prompt)
             } else {
-                TextField(placeholder, text: $text)
+                TextField("", text: $text, prompt: prompt)
                     .keyboardType(keyboard)
             }
         }
-        .font(.system(size: 17, weight: .regular, design: .rounded))
+        .textContentType(contentType)
+        .textInputAutocapitalization(capitalization)
+        .autocorrectionDisabled()
+        .submitLabel(submitLabel)
+        .font(.dianeSubhead.weight(.regular))
         .foregroundStyle(Color.dianeTextPrimary)
         .tint(Color.dianePrimary)
-        .padding(.horizontal, 16)
-        .frame(height: 50)
-        .background(Color.dianeSurfaceRaised, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-        .autocorrectionDisabled()
-        .textInputAutocapitalization(.never)
+        .padding(.horizontal, Spacing.lg)
+        .frame(minHeight: 52)
+        .background(Color.dianeSurface, in: RoundedRectangle.diane(Radius.md))
+        .overlay(
+            RoundedRectangle.diane(Radius.md)
+                .strokeBorder(isFocused ? Color.dianePrimary : Color.dianeBorderSubtle,
+                              lineWidth: isFocused ? 2 : 1)
+        )
+        .dianeAnimation(Motion.fast, value: isFocused)
+        .accessibilityLabel(placeholder)
+    }
+
+    private var prompt: Text {
+        Text(placeholder).foregroundColor(Color.dianeTextPlaceholder)
+    }
+}
+
+// MARK: - Auth Layout
+// Shared hero + form + CTA + switch link for Sign In and Create Account.
+
+private struct AuthLayout<Fields: View>: View {
+    let title: String
+    let subtitle: String
+    let ctaTitle: String
+    let switchPrompt: String
+    let switchAction: String
+    let isLoading: Bool
+    let errorMessage: String?
+    let canSubmit: Bool
+    let onSubmit: () -> Void
+    let onSwitch: () -> Void
+    @ViewBuilder let fields: Fields
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+
+                // Hero
+                VStack(spacing: Spacing.lg) {
+                    AppIconLogo()
+                    VStack(spacing: Spacing.sm) {
+                        Text(title)
+                            .font(.dianeTitle)
+                            .foregroundStyle(Color.dianeTextPrimary)
+                            .multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(subtitle)
+                            .font(.dianeBody)
+                            .foregroundStyle(Color.dianeTextSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                }
+                .padding(.top, Spacing.xxxl + Spacing.xl)
+                .padding(.bottom, Spacing.xxxl)
+
+                // Form
+                VStack(spacing: Spacing.sm) {
+                    fields
+                }
+
+                // Error
+                if let errorMessage {
+                    DianeErrorBanner(message: errorMessage)
+                        .padding(.top, Spacing.md)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
+                // Primary action
+                DianePrimaryButton(ctaTitle, isLoading: isLoading, action: onSubmit)
+                    .disabled(!canSubmit)
+                    .padding(.top, Spacing.xl)
+
+                // Switch between sign in / sign up
+                Button(action: onSwitch) {
+                    (Text(switchPrompt + " ").foregroundStyle(Color.dianeTextSecondary)
+                     + Text(switchAction).foregroundStyle(Color.dianePrimary).bold())
+                        .font(.dianeBody)
+                        .frame(maxWidth: .infinity, minHeight: Layout.minTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(DianePressStyle(pressedScale: 1))
+                .padding(.top, Spacing.lg)
+
+                Text("Made by Eldo")
+                    .font(.dianeLabel)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .padding(.top, Spacing.xxxl)
+                    .padding(.bottom, Spacing.xl)
+            }
+            .padding(.horizontal, Spacing.xl)
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+        .dianeAnimation(Motion.default, value: errorMessage)
     }
 }
 
@@ -76,86 +177,42 @@ struct LoginView: View {
     @StateObject private var vm = AuthViewModel()
     @State private var email = ""
     @State private var password = ""
+    @FocusState private var focus: Field?
+
+    private enum Field { case email, password }
+
+    private var canSubmit: Bool { !email.isEmpty && !password.isEmpty }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
+        AuthLayout(
+            title: "Wayfinder",
+            subtitle: "Your AI mental wellness companion",
+            ctaTitle: "Sign In",
+            switchPrompt: "Don't have an account?",
+            switchAction: "Sign up",
+            isLoading: vm.isLoading,
+            errorMessage: vm.errorMessage,
+            canSubmit: canSubmit,
+            onSubmit: submit,
+            onSwitch: { showRegister = true }
+        ) {
+            AuthField(placeholder: "Email", text: $email,
+                      keyboard: .emailAddress, contentType: .emailAddress,
+                      isFocused: focus == .email)
+                .focused($focus, equals: .email)
+                .onSubmit { focus = .password }
 
-                // ── Hero ──────────────────────────────────────────────
-                VStack(spacing: Spacing.lg) {
-                    AppIconLogo()
-
-                    VStack(spacing: 6) {
-                        Text("Wayfinder")
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.dianeTextPrimary)
-                        Text("Your AI mental wellness companion")
-                            .font(.system(size: 15, weight: .regular, design: .rounded))
-                            .foregroundStyle(Color.dianeTextSecondary)
-                    }
-                }
-                .padding(.top, 72)
-                .padding(.bottom, 48)
-
-                // ── Form ──────────────────────────────────────────────
-                VStack(spacing: Spacing.sm) {
-                    AuthField(placeholder: "Email", text: $email, keyboard: .emailAddress)
-                    AuthField(placeholder: "Password", text: $password, isSecure: true)
-                }
-                .padding(.horizontal, Spacing.lg)
-
-                // ── Error ─────────────────────────────────────────────
-                if let error = vm.errorMessage {
-                    DianeErrorBanner(message: error)
-                        .padding(.horizontal, Spacing.lg)
-                        .padding(.top, Spacing.md)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-
-                // ── CTA ───────────────────────────────────────────────
-                Button {
-                    Task { await vm.login(email: email, password: password) }
-                } label: {
-                    ZStack {
-                        if vm.isLoading {
-                            ProgressView().tint(.white)
-                        } else {
-                            Text("Sign In")
-                                .font(.system(size: 17, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.white)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 50)
-                    .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-                    .shadow(color: Color.dianePrimary.opacity(0.30), radius: 12, y: 4)
-                }
-                .buttonStyle(.plain)
-                .disabled(vm.isLoading)
-                .padding(.horizontal, Spacing.lg)
-                .padding(.top, Spacing.xl)
-                .animation(Motion.default, value: vm.isLoading)
-
-                // ── Switch ────────────────────────────────────────────
-                Button { showRegister = true } label: {
-                    Text("Don't have an account? ")
-                        .foregroundStyle(Color.dianeTextSecondary)
-                    + Text("Sign up")
-                        .foregroundStyle(Color.dianePrimary)
-                        .bold()
-                }
-                .font(.system(size: 15, weight: .regular, design: .rounded))
-                .padding(.top, Spacing.xxl)
-
-                // ── Footer ───────────────────────────────────────────
-                Text("Made by Eldo")
-                    .font(.system(size: 12, weight: .regular, design: .rounded))
-                    .foregroundStyle(Color.dianeTextDisabled)
-                    .padding(.top, Spacing.xxxl)
-                    .padding(.bottom, Spacing.xl)
-            }
+            AuthField(placeholder: "Password", text: $password, isSecure: true,
+                      contentType: .password, submitLabel: .go,
+                      isFocused: focus == .password)
+                .focused($focus, equals: .password)
+                .onSubmit { if canSubmit { submit() } }
         }
-        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private func submit() {
+        focus = nil
+        Task { await vm.login(email: email, password: password) }
     }
 }
 
@@ -167,87 +224,47 @@ struct RegisterView: View {
     @State private var name = ""
     @State private var email = ""
     @State private var password = ""
+    @FocusState private var focus: Field?
+
+    private enum Field { case name, email, password }
+
+    private var canSubmit: Bool { !name.isEmpty && !email.isEmpty && !password.isEmpty }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
+        AuthLayout(
+            title: "Create Account",
+            subtitle: "Begin your wellness journey today",
+            ctaTitle: "Create Account",
+            switchPrompt: "Already have an account?",
+            switchAction: "Sign in",
+            isLoading: vm.isLoading,
+            errorMessage: vm.errorMessage,
+            canSubmit: canSubmit,
+            onSubmit: submit,
+            onSwitch: { showRegister = false }
+        ) {
+            AuthField(placeholder: "Full name", text: $name,
+                      contentType: .name, capitalization: .words,
+                      isFocused: focus == .name)
+                .focused($focus, equals: .name)
+                .onSubmit { focus = .email }
 
-                // ── Hero ──────────────────────────────────────────────
-                VStack(spacing: Spacing.lg) {
-                    AppIconLogo()
+            AuthField(placeholder: "Email", text: $email,
+                      keyboard: .emailAddress, contentType: .emailAddress,
+                      isFocused: focus == .email)
+                .focused($focus, equals: .email)
+                .onSubmit { focus = .password }
 
-                    VStack(spacing: 6) {
-                        Text("Create Account")
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.dianeTextPrimary)
-                        Text("Begin your wellness journey today")
-                            .font(.system(size: 15, weight: .regular, design: .rounded))
-                            .foregroundStyle(Color.dianeTextSecondary)
-                    }
-                }
-                .padding(.top, 72)
-                .padding(.bottom, 48)
-
-                // ── Form ──────────────────────────────────────────────
-                VStack(spacing: Spacing.sm) {
-                    AuthField(placeholder: "Full name", text: $name)
-                        .textInputAutocapitalization(.words)
-                    AuthField(placeholder: "Email", text: $email, keyboard: .emailAddress)
-                    AuthField(placeholder: "Password", text: $password, isSecure: true)
-                }
-                .padding(.horizontal, Spacing.lg)
-
-                // ── Error ─────────────────────────────────────────────
-                if let error = vm.errorMessage {
-                    DianeErrorBanner(message: error)
-                        .padding(.horizontal, Spacing.lg)
-                        .padding(.top, Spacing.md)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-
-                // ── CTA ───────────────────────────────────────────────
-                Button {
-                    Task { await vm.register(name: name, email: email, password: password) }
-                } label: {
-                    ZStack {
-                        if vm.isLoading {
-                            ProgressView().tint(.white)
-                        } else {
-                            Text("Create Account")
-                                .font(.system(size: 17, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.white)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 50)
-                    .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-                    .shadow(color: Color.dianePrimary.opacity(0.30), radius: 12, y: 4)
-                }
-                .buttonStyle(.plain)
-                .disabled(vm.isLoading)
-                .padding(.horizontal, Spacing.lg)
-                .padding(.top, Spacing.xl)
-                .animation(Motion.default, value: vm.isLoading)
-
-                // ── Switch ────────────────────────────────────────────
-                Button { showRegister = false } label: {
-                    Text("Already have an account? ")
-                        .foregroundStyle(Color.dianeTextSecondary)
-                    + Text("Sign in")
-                        .foregroundStyle(Color.dianePrimary)
-                        .bold()
-                }
-                .font(.system(size: 15, weight: .regular, design: .rounded))
-                .padding(.top, Spacing.xxl)
-
-                // ── Footer ───────────────────────────────────────────
-                Text("Made by Eldo")
-                    .font(.system(size: 12, weight: .regular, design: .rounded))
-                    .foregroundStyle(Color.dianeTextDisabled)
-                    .padding(.top, Spacing.xxxl)
-                    .padding(.bottom, Spacing.xl)
-            }
+            AuthField(placeholder: "Password", text: $password, isSecure: true,
+                      contentType: .newPassword, submitLabel: .go,
+                      isFocused: focus == .password)
+                .focused($focus, equals: .password)
+                .onSubmit { if canSubmit { submit() } }
         }
-        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private func submit() {
+        focus = nil
+        Task { await vm.register(name: name, email: email, password: password) }
     }
 }

@@ -4,28 +4,32 @@ import SwiftUI
 
 struct ShimmerModifier: ViewModifier {
     @State private var phase: CGFloat = -1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .overlay(
                 GeometryReader { geo in
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear,                    location: 0),
-                            .init(color: .white.opacity(0.35),      location: 0.4),
-                            .init(color: .white.opacity(0.55),      location: 0.5),
-                            .init(color: .white.opacity(0.35),      location: 0.6),
-                            .init(color: .clear,                    location: 1)
-                        ],
-                        startPoint: .init(x: phase, y: 0.5),
-                        endPoint:   .init(x: phase + 1, y: 0.5)
-                    )
-                    .frame(width: geo.size.width * 2)
-                    .offset(x: -geo.size.width)
+                    if !reduceMotion {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear,                    location: 0),
+                                .init(color: .white.opacity(0.35),      location: 0.4),
+                                .init(color: .white.opacity(0.55),      location: 0.5),
+                                .init(color: .white.opacity(0.35),      location: 0.6),
+                                .init(color: .clear,                    location: 1)
+                            ],
+                            startPoint: .init(x: phase, y: 0.5),
+                            endPoint:   .init(x: phase + 1, y: 0.5)
+                        )
+                        .frame(width: geo.size.width * 2)
+                        .offset(x: -geo.size.width)
+                    }
                 }
                 .allowsHitTesting(false)
             )
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
                     phase = 1
                 }
@@ -37,41 +41,215 @@ extension View {
     func shimmer() -> some View { modifier(ShimmerModifier()) }
 }
 
+// MARK: - Shared section pieces
+
+/// Section title with optional subtitle and a trailing text action.
+private struct HomeSectionHeader: View {
+    let title: String
+    var subtitle: String? = nil
+    var accessory: String? = nil
+
+    var body: some View {
+        HStack(alignment: .lastTextBaseline) {
+            VStack(alignment: .leading, spacing: Spacing.xs / 2) {
+                Text(title)
+                    .font(.dianeSubhead)
+                    .foregroundStyle(Color.dianeTextPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.dianeBodySmall)
+                        .foregroundStyle(Color.dianeTextSecondary)
+                }
+            }
+            Spacer(minLength: Spacing.sm)
+            if let accessory {
+                Text(accessory)
+                    .font(.dianeLabel)
+                    .foregroundStyle(Color.dianePrimary)
+            }
+        }
+        .padding(.horizontal, Layout.screenMargin)
+    }
+}
+
+/// Small uppercase tag used on cards.
+private struct HomeTag: View {
+    let text: String
+    let color: Color
+
+    var body: some View {
+        Text(text)
+            .font(.dianeCaption.weight(.bold))
+            .tracking(1)
+            .foregroundStyle(color)
+            .padding(.horizontal, Spacing.sm)
+            .padding(.vertical, Spacing.xs / 2 + 1)
+            .background(color.opacity(0.14), in: Capsule())
+    }
+}
+
+/// Outlined capsule button used for secondary calls to action.
+private struct HomeOutlineButton: View {
+    let title: String
+    var icon: String? = "arrow.right"
+    let color: Color
+    var action: () -> Void = {}
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Spacing.xs) {
+                Text(title).font(.dianeLabel)
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.dianeCaption.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+            }
+            .foregroundStyle(color)
+            .padding(.horizontal, Spacing.lg)
+            .frame(minHeight: Layout.minTapTarget)
+            .background(Capsule().strokeBorder(color.opacity(0.45), lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(DianePressStyle())
+    }
+}
+
+/// Centered empty state card.
+private struct HomeEmptyState: View {
+    let icon: String
+    let tint: Color
+    let title: String
+    let message: String
+    var cta: String? = nil
+
+    var body: some View {
+        VStack(spacing: Spacing.md) {
+            Image(systemName: icon)
+                .font(.dianeHeadline)
+                .foregroundStyle(tint)
+                .frame(width: 64, height: 64)
+                .background(tint.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+            VStack(spacing: Spacing.xs) {
+                Text(title)
+                    .font(.dianeSubhead)
+                    .foregroundStyle(Color.dianeTextPrimary)
+                Text(message)
+                    .font(.dianeBodySmall)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            if let cta {
+                HomeOutlineButton(title: cta, color: tint)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Spacing.xl)
+        .padding(.horizontal, Spacing.lg)
+        .dianeCardStyle()
+        .padding(.horizontal, Layout.screenMargin)
+    }
+}
+
+/// Shown when a section's request failed (offline, server down, ...).
+private struct HomeErrorState: View {
+    let what: String          // e.g. "highlights"
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(spacing: Spacing.md) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(.dianeHeadline)
+                .foregroundStyle(Color.dianeWarning)
+                .frame(width: 64, height: 64)
+                .background(Color.dianeWarning.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+            VStack(spacing: Spacing.xs) {
+                Text("Can't load \(what)")
+                    .font(.dianeSubhead)
+                    .foregroundStyle(Color.dianeTextPrimary)
+                Text("We couldn't reach the server. Check your connection and try again.")
+                    .font(.dianeBodySmall)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            HomeOutlineButton(title: "Try again", icon: "arrow.clockwise", color: Color.dianePrimary, action: onRetry)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Spacing.xl)
+        .padding(.horizontal, Spacing.lg)
+        .dianeCardStyle()
+        .padding(.horizontal, Layout.screenMargin)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Placeholder cards for a horizontally scrolling section while it loads.
+private struct HomeSkeletonRow: View {
+    var width: CGFloat = 176
+    var height: CGFloat = 140
+    var count: Int = 3
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Spacing.sm) {
+                ForEach(0..<count, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: Spacing.sm) {
+                        Capsule().fill(Color.dianeBorder).frame(width: 64, height: 16)
+                        RoundedRectangle.diane(Radius.xs).fill(Color.dianeBorder).frame(height: 14)
+                        RoundedRectangle.diane(Radius.xs).fill(Color.dianeBorderSubtle).frame(width: width * 0.6, height: 12)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(Spacing.md)
+                    .frame(width: width, height: height, alignment: .topLeading)
+                    .dianeCardStyle()
+                    .shimmer()
+                }
+            }
+            .padding(.horizontal, Layout.screenMargin)
+            .padding(.vertical, Spacing.sm)
+        }
+        .scrollDisabled(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading")
+    }
+}
+
 // MARK: - Skeleton Card
 
 struct UpcomingSessionSkeleton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             HStack {
-                RoundedRectangle(cornerRadius: Radius.sm).fill(Color.dianeBorder).frame(width: 48, height: 48)
+                RoundedRectangle.diane(Radius.md).fill(Color.dianeBorder).frame(width: 52, height: 52)
                 Spacer()
-                Capsule().fill(Color.dianeBorder).frame(width: 140, height: 22)
+                Capsule().fill(Color.dianeBorder).frame(width: 96, height: 22)
             }
             Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
             HStack(spacing: Spacing.md) {
-                Circle().fill(Color.dianeBorder).frame(width: 48, height: 48)
+                Circle().fill(Color.dianeBorder).frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    RoundedRectangle(cornerRadius: 4).fill(Color.dianeBorder).frame(width: 120, height: 14)
-                    RoundedRectangle(cornerRadius: 4).fill(Color.dianeBorderSubtle).frame(width: 90, height: 11)
-                    RoundedRectangle(cornerRadius: 4).fill(Color.dianeBorderSubtle).frame(width: 110, height: 11)
+                    RoundedRectangle.diane(Radius.xs).fill(Color.dianeBorder).frame(width: 120, height: 14)
+                    RoundedRectangle.diane(Radius.xs).fill(Color.dianeBorderSubtle).frame(width: 90, height: 11)
                 }
             }
             HStack(spacing: Spacing.sm) {
                 ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: Radius.sm).fill(Color.dianeBorder).frame(height: 34).frame(maxWidth: .infinity)
+                    RoundedRectangle.diane(Radius.sm).fill(Color.dianeBorder).frame(height: 34).frame(maxWidth: .infinity)
                 }
             }
         }
         .padding(Spacing.lg)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .fill(Color.dianeSurface)
-                .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Color.dianeBorder, lineWidth: 1))
-        )
-        .dianeElevation(Elevation.low)
+        .dianeCardStyle()
         .shimmer()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading upcoming sessions")
     }
 }
+
+// MARK: - Main tabs
 
 struct MainTabView: View {
     @EnvironmentObject var auth: AuthManager
@@ -98,7 +276,7 @@ struct MainTabView: View {
                 AgentView()
                     .tabItem { Label("Tools", systemImage: "wand.and.stars") }
             }
-            .tint(Color.dianeSecondary)
+            .tint(Color.dianePrimary)
             .environment(\.showSidebar, $showSidebar)
             .task { await insightsVM.fetchInsights(unreadOnly: true) }
 
@@ -128,7 +306,9 @@ struct ReminderSessionLoader: View {
             if let session {
                 ChatView(session: session)
             } else if failed {
-                Text("Session not found").foregroundStyle(Color.dianeTextSecondary)
+                Text("Session not found")
+                    .font(.dianeBody)
+                    .foregroundStyle(Color.dianeTextSecondary)
             } else {
                 ProgressView()
                     .task {
@@ -173,57 +353,59 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: Spacing.xl) {
 
                     // ── Greeting ──────────────────────────────────────
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
                         Text(greetingLine)
-                            .font(.dianeCaption)
+                            .font(.dianeLabel)
                             .foregroundStyle(Color.dianeTextSecondary)
                             .textCase(.uppercase)
                             .tracking(1.2)
-                        HStack(alignment: .center, spacing: Spacing.xs) {
-                            Text(auth.currentUser?.name ?? "there")
-                                .font(.system(size: 26, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color.dianeTextPrimary)
-                            Text(greetingEmoji)
-                                .font(.system(size: 22))
-                        }
+                        Text("\(auth.currentUser?.name ?? "there") \(greetingEmoji)")
+                            .font(.dianeTitle)
+                            .foregroundStyle(Color.dianeTextPrimary)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
                     }
-                    .padding(.horizontal, Spacing.lg)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, Layout.screenMargin)
                     .padding(.top, Spacing.md)
 
                     // ── Talk to Diane CTA ──────────────────────────────
                     Button { showNewSession = true } label: {
-                        HStack {
+                        HStack(spacing: Spacing.md) {
                             VStack(alignment: .leading, spacing: Spacing.xs) {
                                 Text("Talk to Diane")
                                     .font(.dianeHeadline)
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(Color.dianeOnPrimary)
                                 Text("Start a new therapy session")
-                                    .font(.dianeCaption)
-                                    .foregroundStyle(.white.opacity(0.75))
+                                    .font(.dianeBodySmall)
+                                    .foregroundStyle(Color.dianeOnPrimary.opacity(0.92))
                             }
-                            Spacer()
+                            Spacer(minLength: Spacing.sm)
                             Image(systemName: "arrow.right.circle.fill")
-                                .font(.system(size: 32))
-                                .foregroundStyle(.white.opacity(0.85))
+                                .font(.dianeDisplay)
+                                .foregroundStyle(Color.dianeOnPrimary.opacity(0.9))
+                                .accessibilityHidden(true)
                         }
                         .padding(Spacing.lg)
+                        .frame(maxWidth: .infinity)
                         .background(LinearGradient.dianePrimary,
-                                    in: RoundedRectangle(cornerRadius: Radius.lg))
-                        .shadow(color: Color.dianePrimary.opacity(0.35), radius: 16, y: 6)
+                                    in: RoundedRectangle.diane(Radius.lg))
+                        .dianeElevation(Elevation.action)
+                        .contentShape(RoundedRectangle.diane(Radius.lg))
                     }
-                    .buttonStyle(.plain)
-                    .contentShape(RoundedRectangle(cornerRadius: Radius.lg))
-                    .padding(.horizontal, Spacing.lg)
+                    .buttonStyle(DianePressStyle())
+                    .padding(.horizontal, Layout.screenMargin)
+                    .accessibilityHint("Opens the new session wizard")
 
                     // ── Upcoming Sessions ──────────────────────────────
                     VStack(alignment: .leading, spacing: Spacing.md) {
-                        Text("My Upcoming Sessions")
-                            .font(.dianeSubhead)
-                            .foregroundStyle(Color.dianeTextPrimary)
-                            .padding(.horizontal, Spacing.lg)
+                        HomeSectionHeader(title: "My Upcoming Sessions")
 
-                        if sessionVM.isLoading {
+                        if sessionVM.isLoading || !sessionVM.hasLoaded {
                             UpcomingCarousel(isLoading: true, sessions: [], onJoin: { _ in })
+                        } else if sessionVM.fetchFailed && sessionVM.sessions.isEmpty {
+                            HomeErrorState(what: "your sessions") { retryUpcoming() }
                         } else if sessionVM.sessions.isEmpty {
                             emptyUpcoming
                         } else {
@@ -236,29 +418,18 @@ struct HomeView: View {
                         }
                     }
 
-                    // ── Highlights ─────────────────────────────────────
-                    HighlightsSection(items: homeVM.highlights)
-
-                    // ── Quick Actions ──────────────────────────────────
+                    HighlightsSection(items: homeVM.highlights, status: homeVM.status(for: .highlights), onRetry: retryHome)
                     ActionCardsSection()
-
-                    // ── Mood Check-in ──────────────────────────────────
                     MoodCheckInSection()
-
-                    // ── Healthy Habits ─────────────────────────────────
-                    HealthyHabitsSection(items: homeVM.habits)
-
-                    // ── Articles & Videos ──────────────────────────────
-                    ArticlesVideosSection(items: homeVM.content)
-
-                    // ── Assessments ────────────────────────────────────
-                    AssessmentsSection(items: homeVM.assessments)
-
-                    // ── Self Tests ─────────────────────────────────────
-                    SelfTestsSection(items: homeVM.selfTests)
+                    HealthyHabitsSection(items: homeVM.habits, status: homeVM.status(for: .habits), onRetry: retryHome)
+                    ArticlesVideosSection(items: homeVM.content, status: homeVM.status(for: .content), onRetry: retryHome)
+                    AssessmentsSection(items: homeVM.assessments, status: homeVM.status(for: .assessments), onRetry: retryHome)
+                    SelfTestsSection(items: homeVM.selfTests, status: homeVM.status(for: .selfTests), onRetry: retryHome)
 
                     Spacer().frame(height: Spacing.xxl)
                 }
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(LinearGradient.dianeBackground.ignoresSafeArea())
@@ -279,29 +450,38 @@ struct HomeView: View {
         }
     }
 
+    private func retryUpcoming() {
+        Task { await sessionVM.fetchSessions(status: "scheduled") }
+    }
+
+    private func retryHome() {
+        Task {
+            await sessionVM.fetchSessions(status: "scheduled")
+            await homeVM.fetchAll()
+        }
+    }
+
     private var emptyUpcoming: some View {
         HStack(spacing: Spacing.md) {
             Image(systemName: "calendar.badge.clock")
-                .font(.system(size: 28))
+                .font(.dianeHeadline)
                 .foregroundStyle(Color.dianeTextSecondary)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text("No upcoming sessions")
                     .font(.dianeSubhead)
-                    .foregroundStyle(Color.dianeTextSecondary)
+                    .foregroundStyle(Color.dianeTextPrimary)
                 Text("Tap 'Talk to Diane' to schedule one")
-                    .font(.dianeCaption)
-                    .foregroundStyle(Color.dianeTextPlaceholder)
+                    .font(.dianeBodySmall)
+                    .foregroundStyle(Color.dianeTextSecondary)
             }
+            Spacer(minLength: 0)
         }
         .padding(Spacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .fill(Color.dianeSurface)
-                .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                    .strokeBorder(Color.dianeBorder, lineWidth: 1))
-        )
-        .padding(.horizontal, Spacing.lg)
+        .dianeCardStyle()
+        .padding(.horizontal, Layout.screenMargin)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -314,6 +494,7 @@ struct UpcomingCarousel: View {
     var sessionVM: SessionViewModel? = nil
 
     @State private var currentIndex = 0
+    @ScaledMetric(relativeTo: .body) private var pageHeight: CGFloat = 270
 
     private let skeletonCount = 2
 
@@ -323,32 +504,35 @@ struct UpcomingCarousel: View {
                 TabView {
                     ForEach(0..<skeletonCount, id: \.self) { _ in
                         UpcomingSessionSkeleton()
-                            .padding(.horizontal, Spacing.lg)
+                            .padding(.horizontal, Layout.screenMargin)
+                            .padding(.vertical, Spacing.sm)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 230)
+                .frame(height: pageHeight)
             } else {
                 TabView(selection: $currentIndex) {
                     ForEach(Array(sessions.enumerated()), id: \.element.id) { idx, session in
                         UpcomingSessionCard(session: session, onJoin: { onJoin(session) }, sessionVM: sessionVM)
-                            .padding(.horizontal, Spacing.lg)
+                            .padding(.horizontal, Layout.screenMargin)
+                            .padding(.vertical, Spacing.sm)
                             .tag(idx)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 230)
-                .animation(Motion.smooth, value: currentIndex)
+                .frame(height: pageHeight)
+                .dianeAnimation(Motion.smooth, value: currentIndex)
 
                 if sessions.count > 1 {
-                    HStack(spacing: 6) {
+                    HStack(spacing: Spacing.xs + 2) {
                         ForEach(0..<sessions.count, id: \.self) { i in
                             Capsule()
                                 .fill(i == currentIndex ? Color.dianePrimary : Color.dianeBorder)
                                 .frame(width: i == currentIndex ? 18 : 6, height: 6)
-                                .animation(Motion.smooth, value: currentIndex)
                         }
                     }
+                    .dianeAnimation(Motion.smooth, value: currentIndex)
+                    .accessibilityHidden(true)
                 }
             }
         }
@@ -366,17 +550,10 @@ struct UpcomingSessionCard: View {
     @State private var showRescheduleSheet = false
     @State private var newDate = Date()
 
-    private var monthString: String {
-        let f = DateFormatter(); f.dateFormat = "MMM"; return f.string(from: session.startedAt).uppercased()
-    }
-    private var dayString: String {
-        let f = DateFormatter(); f.dateFormat = "d"; return f.string(from: session.startedAt)
-    }
-    private var weekdayString: String {
-        let f = DateFormatter(); f.dateFormat = "EEEE"; return f.string(from: session.startedAt)
-    }
-    private var timeString: String {
-        let f = DateFormatter(); f.dateFormat = "h:mm a"; return f.string(from: session.startedAt)
+    private var whenLabel: String {
+        let weekday = session.startedAt.formatted(.dateTime.weekday(.wide))
+        let time = session.startedAt.formatted(date: .omitted, time: .shortened)
+        return "\(weekday) · \(time)"
     }
 
     var body: some View {
@@ -385,38 +562,34 @@ struct UpcomingSessionCard: View {
             // ── Header ────────────────────────────────────────────────
             HStack(alignment: .center, spacing: Spacing.md) {
                 // Date badge
-                VStack(spacing: 1) {
-                    Text(monthString)
-                        .font(.system(size: 9, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .tracking(1.2)
-                    Text(dayString)
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                VStack(spacing: 0) {
+                    Text(session.startedAt.formatted(.dateTime.month(.abbreviated)).uppercased())
+                        .font(.dianeCaption.weight(.bold))
+                        .foregroundStyle(Color.dianeOnPrimary.opacity(0.92))
+                        .tracking(1)
+                    Text(session.startedAt.formatted(.dateTime.day()))
+                        .font(.dianeHeadline)
+                        .foregroundStyle(Color.dianeOnPrimary)
                 }
-                .frame(width: 52, height: 52)
+                .frame(minWidth: 56, minHeight: 56)
                 .background(LinearGradient.dianePrimary,
-                            in: RoundedRectangle(cornerRadius: Radius.md))
-                .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
+                            in: RoundedRectangle.diane(Radius.md))
+                .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Spacing.xs / 2) {
                     Text(session.title ?? "Diane AI Session")
                         .font(.dianeSubhead)
                         .foregroundStyle(Color.dianeTextPrimary)
+                        .lineLimit(2)
+                    Label(whenLabel, systemImage: "clock")
+                        .font(.dianeCaption)
+                        .foregroundStyle(Color.dianeTextSecondary)
                         .lineLimit(1)
-                    HStack(spacing: Spacing.xs) {
-                        Image(systemName: "clock")
-                            .font(.system(size: 10, weight: .medium))
-                        Text("\(weekdayString) · \(timeString)")
-                            .font(.dianeCaption)
-                    }
-                    .foregroundStyle(Color.dianeTextSecondary)
                 }
 
-                Spacer()
+                Spacer(minLength: Spacing.sm)
 
-                // Status pill
-                HStack(spacing: 4) {
+                HStack(spacing: Spacing.xs) {
                     Circle()
                         .fill(Color.dianeSuccess)
                         .frame(width: 6, height: 6)
@@ -425,14 +598,13 @@ struct UpcomingSessionCard: View {
                         .foregroundStyle(Color.dianeSuccess)
                 }
                 .padding(.horizontal, Spacing.sm)
-                .padding(.vertical, 5)
-                .background(Color.dianeSuccess.opacity(0.10), in: Capsule())
+                .padding(.vertical, Spacing.xs)
+                .background(Color.dianeSuccess.opacity(0.12), in: Capsule())
             }
             .padding(.horizontal, Spacing.lg)
             .padding(.top, Spacing.lg)
             .padding(.bottom, Spacing.md)
 
-            // ── Divider ───────────────────────────────────────────────
             Rectangle()
                 .fill(Color.dianeBorderSubtle)
                 .frame(height: 1)
@@ -445,9 +617,10 @@ struct UpcomingSessionCard: View {
                     .scaledToFill()
                     .frame(width: 40, height: 40)
                     .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(Color.dianeBorder, lineWidth: 1))
+                    .overlay(Circle().strokeBorder(Color.dianeBorderSubtle, lineWidth: 1))
+                    .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.xs / 2) {
                     Text("Diane AI")
                         .font(.dianeLabel)
                         .foregroundStyle(Color.dianeTextPrimary)
@@ -456,76 +629,46 @@ struct UpcomingSessionCard: View {
                         .foregroundStyle(Color.dianeTextSecondary)
                 }
 
-                Spacer()
+                Spacer(minLength: Spacing.sm)
 
-                // Join button — primary CTA
                 Button(action: onJoin) {
-                    HStack(spacing: Spacing.xs) {
-                        Image(systemName: "video.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("Join")
-                            .font(.dianeLabel)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, Spacing.md)
-                    .padding(.vertical, Spacing.sm)
-                    .background(LinearGradient.dianePrimary,
-                                in: RoundedRectangle(cornerRadius: Radius.sm))
-                    .shadow(color: Color.dianePrimary.opacity(0.30), radius: 6, y: 2)
+                    Label("Join", systemImage: "video.fill")
+                        .font(.dianeLabel)
+                        .foregroundStyle(Color.dianeOnPrimary)
+                        .padding(.horizontal, Spacing.lg)
+                        .frame(minHeight: Layout.minTapTarget)
+                        .background(LinearGradient.dianePrimary, in: Capsule())
+                        .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DianePressStyle())
+                .accessibilityLabel("Join session")
             }
             .padding(.horizontal, Spacing.lg)
-            .padding(.vertical, Spacing.md)
+            .padding(.vertical, Spacing.sm)
 
             // ── Secondary actions ─────────────────────────────────────
             HStack(spacing: Spacing.sm) {
-                Button { showRescheduleSheet = true } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "clock.arrow.2.circlepath")
-                            .font(.system(size: 11, weight: .medium))
-                        Text("Reschedule")
-                            .font(.dianeCaption)
-                    }
-                    .foregroundStyle(Color.dianeTextSecondary)
-                    .padding(.horizontal, Spacing.sm)
-                    .padding(.vertical, Spacing.xs)
-                    .background(
-                        RoundedRectangle(cornerRadius: Radius.sm)
-                            .fill(Color.dianeSurface)
-                            .overlay(RoundedRectangle(cornerRadius: Radius.sm)
-                                .strokeBorder(Color.dianeBorder, lineWidth: 1))
-                    )
+                chip("Reschedule", icon: "clock.arrow.2.circlepath", tint: Color.dianeTextSecondary) {
+                    showRescheduleSheet = true
                 }
-                .buttonStyle(.plain)
+                chip("Message", icon: "bubble.left.fill", tint: Color.dianeTextSecondary) {}
 
-                secondaryButton(label: "Message", icon: "bubble.left.fill")
-
-                Spacer()
+                Spacer(minLength: 0)
 
                 Button { showCancelConfirm = true } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "xmark.circle")
-                            .font(.system(size: 11, weight: .medium))
-                        Text("Cancel")
-                            .font(.dianeCaption)
-                    }
-                    .foregroundStyle(Color.dianeError.opacity(0.80))
+                    Label("Cancel", systemImage: "xmark.circle")
+                        .font(.dianeCaption)
+                        .foregroundStyle(Color.dianeError)
+                        .frame(minHeight: Layout.minTapTarget)
+                        .padding(.horizontal, Spacing.xs)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DianePressStyle(pressedScale: 1))
             }
             .padding(.horizontal, Spacing.lg)
-            .padding(.bottom, Spacing.lg)
+            .padding(.bottom, Spacing.xs)
         }
-        .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .fill(Color.dianeSurface)
-                .overlay(
-                    RoundedRectangle(cornerRadius: Radius.lg)
-                        .strokeBorder(Color.dianeBorder, lineWidth: 1)
-                )
-        )
-        .dianeElevation(Elevation.low)
+        .dianeCardStyle()
         .confirmationDialog("Cancel this appointment?",
                             isPresented: $showCancelConfirm,
                             titleVisibility: .visible) {
@@ -539,12 +682,13 @@ struct UpcomingSessionCard: View {
                 ZStack {
                     LinearGradient.dianeBackground.ignoresSafeArea()
                     VStack(spacing: Spacing.lg) {
-                        DatePicker("", selection: $newDate, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                        DatePicker("New date and time", selection: $newDate, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                            .labelsHidden()
                             .datePickerStyle(.graphical)
                             .tint(Color.dianePrimary)
                             .padding(.horizontal, Spacing.sm)
-                            .background(RoundedRectangle(cornerRadius: Radius.lg).fill(Color.dianeSurface))
-                            .padding(.horizontal, Spacing.lg)
+                            .dianeCardStyle(elevation: Elevation.low)
+                            .padding(.horizontal, Layout.screenMargin)
                         Spacer()
                     }
                     .padding(.top, Spacing.md)
@@ -565,30 +709,25 @@ struct UpcomingSessionCard: View {
                     }
                 }
             }
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
+            .presentationCornerRadius(Radius.xl)
         }
     }
 
-    @ViewBuilder
-    private func secondaryButton(label: String, icon: String) -> some View {
-        Button {} label: {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 11, weight: .medium))
-                Text(label)
-                    .font(.dianeCaption)
-            }
-            .foregroundStyle(Color.dianeTextSecondary)
-            .padding(.horizontal, Spacing.sm)
-            .padding(.vertical, Spacing.xs)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.sm)
-                    .fill(Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.sm)
-                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
-            )
+    private func chip(_ label: String, icon: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(label, systemImage: icon)
+                .font(.dianeCaption)
+                .foregroundStyle(tint)
+                .padding(.horizontal, Spacing.sm)
+                .frame(minHeight: 32)
+                .background(
+                    Capsule().strokeBorder(Color.dianeBorder, lineWidth: 1)
+                )
+                .frame(minHeight: Layout.minTapTarget)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DianePressStyle())
     }
 }
 
@@ -596,19 +735,33 @@ struct UpcomingSessionCard: View {
 
 struct HighlightsSection: View {
     let items: [HomeHighlight]
+    var status: HomeLoadStatus = .loaded
+    var onRetry: () -> Void = {}
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Highlights")
-                .font(.dianeSubhead)
-                .foregroundStyle(Color.dianeTextPrimary)
-                .padding(.horizontal, Spacing.lg)
+            HomeSectionHeader(title: "Highlights")
 
-            if !items.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Spacing.sm) {
-                        ForEach(items) { item in HighlightCard(item: item) }
+            switch status {
+            case .loading:
+                HomeSkeletonRow(width: 176, height: 140)
+            case .failed where items.isEmpty:
+                HomeErrorState(what: "highlights", onRetry: onRetry)
+            default:
+                if items.isEmpty {
+                    HomeEmptyState(
+                        icon: "sparkles",
+                        tint: Color.dianePrimary,
+                        title: "No highlights right now",
+                        message: "Events, offers and new features will show up here."
+                    )
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Spacing.sm) {
+                            ForEach(items) { item in HighlightCard(item: item) }
+                        }
+                        .padding(.horizontal, Layout.screenMargin)
                     }
-                    .padding(.horizontal, Spacing.lg)
                 }
             }
         }
@@ -617,53 +770,57 @@ struct HighlightsSection: View {
 
 struct HighlightCard: View {
     let item: HomeHighlight
+    @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 176
+    @ScaledMetric(relativeTo: .body) private var cardHeight: CGFloat = 140
+
+    // The card background comes from the API and is a light tint in both
+    // appearances, so text on it stays dark.
+    private let ink = Color(hex: "1A1A2E")
 
     var body: some View {
+        let badgeColor = Color(hex: item.badgeColor)
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            let badgeColor = Color(hex: item.badgeColor)
-            // Badge
             Text(item.badge)
-                .font(.system(size: 9, weight: .bold, design: .rounded))
+                .font(.dianeCaption.weight(.bold))
                 .tracking(1)
                 .foregroundStyle(badgeColor)
                 .padding(.horizontal, Spacing.sm)
-                .padding(.vertical, 3)
+                .padding(.vertical, Spacing.xs / 2 + 1)
                 .background(badgeColor.opacity(0.15), in: Capsule())
 
-            // Title
             Text(item.title)
                 .font(.dianeSubhead)
-                .foregroundStyle(Color(hex: "1A1A2E"))
+                .foregroundStyle(ink)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Spacer()
+            Spacer(minLength: 0)
 
             HStack {
-                HStack(spacing: Spacing.xs) {
-                    Image(systemName: "clock")
-                        .font(.system(size: 10))
-                    Text(item.dateLabel)
-                        .font(.dianeCaption)
-                }
-                .foregroundStyle(badgeColor.opacity(0.7))
+                Label(item.dateLabel, systemImage: "clock")
+                    .font(.dianeCaption)
+                    .foregroundStyle(ink.opacity(0.7))
+                    .lineLimit(1)
 
-                Spacer()
+                Spacer(minLength: Spacing.xs)
 
                 Button {} label: {
                     Text("Start")
                         .font(.dianeLabel)
                         .foregroundStyle(.white)
-                        .padding(.horizontal, Spacing.sm)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, Spacing.md)
+                        .frame(minHeight: 28)
                         .background(badgeColor, in: Capsule())
+                        .frame(minHeight: Layout.minTapTarget)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DianePressStyle())
             }
         }
         .padding(Spacing.md)
-        .frame(width: 160, height: 120)
-        .background(Color(hex: item.cardBg), in: RoundedRectangle(cornerRadius: Radius.lg))
+        .frame(width: cardWidth, height: cardHeight)
+        .background(Color(hex: item.cardBg), in: RoundedRectangle.diane(Radius.lg))
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -683,7 +840,7 @@ private let actionCards: [ActionCardItem] = [
     .init(
         image: "ic-clinic",
         tag: "NEARBY",
-        tagColor: .dianeSuccess,
+        tagColor: Color.dianeSuccess,
         title: "Visit a Mental Health\nClinic Near You",
         subtitle: "Find certified clinics in your area",
         buttonLabel: "Find Clinic"
@@ -691,7 +848,7 @@ private let actionCards: [ActionCardItem] = [
     .init(
         image: "ic-chat",
         tag: "INSTANT",
-        tagColor: .dianePrimary,
+        tagColor: Color.dianePrimary,
         title: "Connect with a\nPsychologist Now",
         subtitle: "Talk to a licensed agent instantly",
         buttonLabel: "Connect"
@@ -699,7 +856,7 @@ private let actionCards: [ActionCardItem] = [
     .init(
         image: "ic-book",
         tag: "RESOURCES",
-        tagColor: .dianeWarning,
+        tagColor: Color.dianeWarning,
         title: "Browse Therapy\nReading Materials",
         subtitle: "Curated books & articles for you",
         buttonLabel: "Explore"
@@ -707,7 +864,7 @@ private let actionCards: [ActionCardItem] = [
     .init(
         image: "ic-journal",
         tag: "DAILY",
-        tagColor: .dianeSecondary,
+        tagColor: Color.dianePurple,
         title: "Write in Your\nWellness Journal",
         subtitle: "Track thoughts & reflect on progress",
         buttonLabel: "Open Journal"
@@ -717,15 +874,12 @@ private let actionCards: [ActionCardItem] = [
 struct ActionCardsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Quick Actions")
-                .font(.dianeSubhead)
-                .foregroundStyle(Color.dianeTextPrimary)
-                .padding(.horizontal, Spacing.lg)
+            HomeSectionHeader(title: "Quick Actions")
 
             VStack(spacing: Spacing.sm) {
                 ForEach(actionCards) { item in
                     ActionCard(item: item)
-                        .padding(.horizontal, Spacing.lg)
+                        .padding(.horizontal, Layout.screenMargin)
                 }
             }
         }
@@ -738,87 +892,42 @@ struct ActionCard: View {
     var body: some View {
         HStack(spacing: 0) {
 
-            // ── Illustration panel ────────────────────────────────────
-            ZStack {
-                item.tagColor.opacity(0.08)
-                Image(item.image)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(Spacing.sm)
-            }
-            .frame(width: 100)
-            .frame(maxHeight: .infinity)
-            .background(
-                UnevenRoundedRectangle(
-                    topLeadingRadius: Radius.lg,
-                    bottomLeadingRadius: Radius.lg,
-                    bottomTrailingRadius: 0,
-                    topTrailingRadius: 0
-                )
-                .fill(item.tagColor.opacity(0.08))
-            )
+            // Illustration panel
+            Image(item.image)
+                .resizable()
+                .scaledToFit()
+                .padding(Spacing.sm)
+                .frame(width: 96)
+                .frame(maxHeight: .infinity)
+                .background(item.tagColor.opacity(0.10))
+                .accessibilityHidden(true)
 
-            // ── Divider ───────────────────────────────────────────────
             Rectangle()
-                .fill(Color.dianeBorder)
+                .fill(Color.dianeBorderSubtle)
                 .frame(width: 1)
 
-            // ── Content ───────────────────────────────────────────────
+            // Content
             VStack(alignment: .leading, spacing: Spacing.sm) {
+                HomeTag(text: item.tag, color: item.tagColor)
 
-                // Tag
-                Text(item.tag)
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
-                    .tracking(1.2)
-                    .foregroundStyle(item.tagColor)
-                    .padding(.horizontal, Spacing.sm)
-                    .padding(.vertical, 3)
-                    .background(item.tagColor.opacity(0.12), in: Capsule())
-
-                // Title
                 Text(item.title)
                     .font(.dianeSubhead)
                     .foregroundStyle(Color.dianeTextPrimary)
-                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
 
-                // Subtitle
                 Text(item.subtitle)
                     .font(.dianeCaption)
                     .foregroundStyle(Color.dianeTextSecondary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                // Button
-                Button {} label: {
-                    HStack(spacing: Spacing.xs) {
-                        Text(item.buttonLabel)
-                            .font(.dianeLabel)
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 10, weight: .semibold))
-                    }
-                    .foregroundStyle(item.tagColor)
-                    .padding(.horizontal, Spacing.md)
-                    .padding(.vertical, Spacing.xs)
-                    .background(
-                        Capsule()
-                            .strokeBorder(item.tagColor.opacity(0.4), lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
+                HomeOutlineButton(title: item.buttonLabel, color: item.tagColor)
             }
             .padding(Spacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(height: 140)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .fill(Color.dianeSurface)
-                .overlay(
-                    RoundedRectangle(cornerRadius: Radius.lg)
-                        .strokeBorder(Color.dianeBorder, lineWidth: 1)
-                )
-        )
-        .dianeElevation(Elevation.low)
+        .frame(minHeight: 150)
+        .dianeClip(Radius.lg)
+        .dianeCardStyle()
     }
 }
 
@@ -828,46 +937,49 @@ struct MoodCheckInSection: View {
     @State private var selected: String? = nil
     @State private var showLogSheet = false
     @StateObject private var moodVM = MoodViewModel()
+    @ScaledMetric(relativeTo: .title) private var emojiSize: CGFloat = 30
 
     private let moods: [(emoji: String, label: String, color: Color, score: Int)] = [
-        ("😄", "Great",    Color(hex: "3DAD78"), 9),
-        ("🙂", "Good",     Color(hex: "7B6CF0"), 7),
-        ("😐", "Okay",     Color(hex: "3A7FC1"), 5),
-        ("😔", "Low",      Color(hex: "C98A1A"), 3),
-        ("😢", "Sad",      Color(hex: "E5534B"), 2),
-        ("😤", "Stressed", Color(hex: "9B59B6"), 4),
+        ("😄", "Great",    .dianeSuccess, 9),
+        ("🙂", "Good",     .dianePrimary, 7),
+        ("😐", "Okay",     .dianeInfo,    5),
+        ("😔", "Low",      .dianeWarning, 3),
+        ("😢", "Sad",      .dianeError,   2),
+        ("😤", "Stressed", .dianePurple,  4),
     ]
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.sm), count: 3)
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: Spacing.xs / 2) {
                     Text("How are you feeling today?")
                         .font(.dianeSubhead)
                         .foregroundStyle(Color.dianeTextPrimary)
+                        .accessibilityAddTraits(.isHeader)
                     Text("Tap to log your current mood")
-                        .font(.dianeCaption)
+                        .font(.dianeBodySmall)
                         .foregroundStyle(Color.dianeTextSecondary)
                 }
-                Spacer()
+                Spacer(minLength: Spacing.sm)
                 if selected != nil {
                     Button { showLogSheet = true } label: {
-                        HStack(spacing: 4) {
-                            Text("Log it")
-                                .font(.dianeCaption)
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: 10, weight: .semibold))
-                        }
-                        .foregroundStyle(Color.dianePrimary)
+                        Label("Log it", systemImage: "arrow.right")
+                            .labelStyle(TrailingIconLabelStyle())
+                            .font(.dianeLabel)
+                            .foregroundStyle(Color.dianePrimary)
+                            .frame(minHeight: Layout.minTapTarget)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(DianePressStyle(pressedScale: 1))
                     .transition(.opacity.combined(with: .move(edge: .trailing)))
                 }
             }
-            .padding(.horizontal, Spacing.lg)
-            .animation(Motion.smooth, value: selected)
+            .padding(.horizontal, Layout.screenMargin)
+            .dianeAnimation(Motion.smooth, value: selected)
 
-            HStack(spacing: 0) {
+            LazyVGrid(columns: columns, spacing: Spacing.sm) {
                 ForEach(moods, id: \.label) { mood in
                     let isSelected = selected == mood.label
                     Button {
@@ -875,35 +987,45 @@ struct MoodCheckInSection: View {
                     } label: {
                         VStack(spacing: Spacing.xs) {
                             Text(mood.emoji)
-                                .font(.system(size: 26))
-                                .scaleEffect(isSelected ? 1.25 : 1.0)
-                                .animation(Motion.bounce, value: isSelected)
+                                .font(.system(size: emojiSize))
+                                .scaleEffect(isSelected ? 1.15 : 1.0)
+                                .accessibilityHidden(true)
                             Text(mood.label)
-                                .font(.system(size: 9, weight: isSelected ? .bold : .medium, design: .rounded))
+                                .font(.dianeLabel)
                                 .foregroundStyle(isSelected ? mood.color : Color.dianeTextSecondary)
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Spacing.md)
+                        .frame(maxWidth: .infinity, minHeight: 72)
                         .background(
-                            RoundedRectangle(cornerRadius: Radius.sm)
-                                .fill(isSelected ? mood.color.opacity(0.12) : Color.clear)
+                            RoundedRectangle.diane(Radius.md)
+                                .fill(isSelected ? mood.color.opacity(0.14) : Color.dianeSurface)
                         )
+                        .overlay(
+                            RoundedRectangle.diane(Radius.md)
+                                .strokeBorder(isSelected ? mood.color : Color.dianeBorderSubtle,
+                                              lineWidth: isSelected ? 2 : 1)
+                        )
+                        .contentShape(RoundedRectangle.diane(Radius.md))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(DianePressStyle())
+                    .accessibilityLabel(mood.label)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
-            .padding(.horizontal, Spacing.xs)
-            .padding(.vertical, Spacing.xs)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
-                    .fill(Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
-            )
-            .padding(.horizontal, Spacing.lg)
+            .dianeAnimation(Motion.bounce, value: selected)
+            .padding(.horizontal, Layout.screenMargin)
         }
         .sheet(isPresented: $showLogSheet) {
             LogMoodSheet(vm: moodVM, initialScore: moods.first(where: { $0.label == selected })?.score ?? 5)
+        }
+    }
+}
+
+/// Label with the icon after the title.
+private struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Spacing.xs) {
+            configuration.title
+            configuration.icon
         }
     }
 }
@@ -912,30 +1034,49 @@ struct MoodCheckInSection: View {
 
 struct HealthyHabitsSection: View {
     let items: [HomeHabit]
+    var status: HomeLoadStatus = .loaded
+    var onRetry: () -> Void = {}
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             HStack(alignment: .lastTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.xs / 2) {
                     Text("Subscribe & Build")
-                        .font(.dianeSubhead)
-                        .foregroundStyle(Color.dianeTextPrimary)
+                        .font(.dianeBodySmall)
+                        .foregroundStyle(Color.dianeTextSecondary)
                     Text("Healthy Habits")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .font(.dianeHeadline)
                         .foregroundStyle(Color.dianePrimary)
+                        .accessibilityAddTraits(.isHeader)
                 }
-                Spacer()
+                Spacer(minLength: Spacing.sm)
                 Text("See all")
-                    .font(.dianeCaption)
-                    .foregroundStyle(Color.dianeSecondary)
+                    .font(.dianeLabel)
+                    .foregroundStyle(Color.dianePrimary)
             }
-            .padding(.horizontal, Spacing.lg)
+            .padding(.horizontal, Layout.screenMargin)
 
-            if !items.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Spacing.sm) {
-                        ForEach(items) { card in HabitCard(item: card) }
+            switch status {
+            case .loading:
+                HomeSkeletonRow(width: 176, height: 210)
+            case .failed where items.isEmpty:
+                HomeErrorState(what: "habits", onRetry: onRetry)
+            default:
+                if items.isEmpty {
+                    HomeEmptyState(
+                        icon: "figure.mind.and.body",
+                        tint: Color.dianeSuccess,
+                        title: "No habits to build yet",
+                        message: "Daily routines for sleep, focus and calm will appear here."
+                    )
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Spacing.sm) {
+                            ForEach(items) { card in HabitCard(item: card) }
+                        }
+                        .padding(.horizontal, Layout.screenMargin)
+                        .padding(.vertical, Spacing.sm)
                     }
-                    .padding(.horizontal, Spacing.lg)
                 }
             }
         }
@@ -944,55 +1085,45 @@ struct HealthyHabitsSection: View {
 
 struct HabitCard: View {
     let item: HomeHabit
+    @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 176
 
     var body: some View {
         VStack(alignment: .center, spacing: Spacing.sm) {
-            // Icon
-            ZStack {
-                RoundedRectangle(cornerRadius: Radius.md)
-                    .fill(Color(hex: item.iconBg))
-                    .frame(width: 52, height: 52)
-                Image(systemName: item.icon)
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(Color(hex: item.iconFg))
-            }
+            Image(systemName: item.icon)
+                .font(.dianeHeadline.weight(.medium))
+                .foregroundStyle(Color(hex: item.iconFg))
+                .frame(width: 52, height: 52)
+                .background(Color(hex: item.iconBg), in: RoundedRectangle.diane(Radius.md))
+                .accessibilityHidden(true)
 
-            // Title
             Text(item.title)
                 .font(.dianeLabel)
                 .foregroundStyle(Color.dianeTextPrimary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
 
-            // Subtitle
             Text(item.subtitle)
-                .font(.system(size: 10, weight: .regular, design: .rounded))
+                .font(.dianeCaption)
                 .foregroundStyle(Color.dianeTextSecondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Spacer()
+            Spacer(minLength: 0)
 
-            // Button
             Button {} label: {
                 Text("Subscribe")
                     .font(.dianeLabel)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Spacing.xs)
-                    .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.sm))
+                    .foregroundStyle(Color.dianeOnPrimary)
+                    .frame(maxWidth: .infinity, minHeight: Layout.minTapTarget)
+                    .background(LinearGradient.dianePrimary, in: RoundedRectangle.diane(Radius.md))
+                    .contentShape(RoundedRectangle.diane(Radius.md))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DianePressStyle())
         }
         .padding(Spacing.md)
-        .frame(width: 168)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .fill(Color.dianeSurface)
-                .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Color.dianeBorder, lineWidth: 1))
-        )
-        .dianeElevation(Elevation.low)
+        .frame(width: cardWidth)
+        .dianeCardStyle()
     }
 }
 
@@ -1000,68 +1131,110 @@ struct HabitCard: View {
 
 struct ArticlesVideosSection: View {
     let items: [HomeContent]
+    var status: HomeLoadStatus = .loaded
+    var onRetry: () -> Void = {}
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Articles & Videos")
-                        .font(.dianeSubhead)
-                        .foregroundStyle(Color.dianeTextPrimary)
-                    Text("For Self-Improvement")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
+            HomeSectionHeader(title: "Articles & Videos",
+                              subtitle: "For Self-Improvement",
+                              accessory: "Browse")
+
+            if status == .loading {
+                HomeSkeletonRow(width: 232, height: 210)
+            } else if status == .failed && items.isEmpty {
+                HomeErrorState(what: "articles and videos", onRetry: onRetry)
+            } else if items.isEmpty {
+                HomeEmptyState(
+                    icon: "play.rectangle.on.rectangle",
+                    tint: Color.dianePrimary,
+                    title: "No content yet",
+                    message: "Articles and videos curated for your wellness journey will appear here",
+                    cta: "Explore Library"
+                )
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Spacing.sm) {
+                        ForEach(items) { item in ContentCard(item: item) }
+                    }
+                    .padding(.horizontal, Layout.screenMargin)
+                    .padding(.vertical, Spacing.sm)
+                }
+            }
+        }
+    }
+}
+
+/// Article or video from `/home/content`. Opens its URL when one is provided.
+struct ContentCard: View {
+    let item: HomeContent
+    @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 232
+
+    var body: some View {
+        if let urlString = item.url, let url = URL(string: urlString) {
+            Link(destination: url) { card }
+                .buttonStyle(DianePressStyle())
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            thumbnail
+                .frame(height: 112)
+                .frame(maxWidth: .infinity)
+                .dianeClip(Radius.md)
+                .accessibilityHidden(true)
+
+            HStack(spacing: Spacing.xs) {
+                HomeTag(text: item.type.uppercased(), color: Color.dianePrimary)
+                if let duration = item.duration {
+                    Text(duration)
+                        .font(.dianeCaption)
                         .foregroundStyle(Color.dianeTextSecondary)
                 }
-                Spacer()
-                Text("Browse")
-                    .font(.dianeCaption)
-                    .foregroundStyle(Color.dianeSecondary)
             }
-            .padding(.horizontal, Spacing.lg)
 
-            if items.isEmpty {
-                VStack(spacing: Spacing.md) {
-                    ZStack {
-                        Circle()
-                            .fill(Color(hex: "EDE9FF"))
-                            .frame(width: 64, height: 64)
-                        Image(systemName: "play.rectangle.on.rectangle")
-                            .font(.system(size: 26, weight: .medium))
-                            .foregroundStyle(Color(hex: "7B6CF0"))
-                    }
-                    VStack(spacing: Spacing.xs) {
-                        Text("No content yet")
-                            .font(.dianeSubhead)
-                            .foregroundStyle(Color.dianeTextPrimary)
-                        Text("Articles and videos curated for your\nwellness journey will appear here")
-                            .font(.dianeCaption)
-                            .foregroundStyle(Color.dianeTextSecondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    Button {} label: {
-                        HStack(spacing: Spacing.xs) {
-                            Text("Explore Library")
-                                .font(.dianeLabel)
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: 10, weight: .semibold))
-                        }
-                        .foregroundStyle(Color(hex: "7B6CF0"))
-                        .padding(.horizontal, Spacing.lg)
-                        .padding(.vertical, Spacing.sm)
-                        .background(
-                            Capsule().strokeBorder(Color(hex: "7B6CF0").opacity(0.4), lineWidth: 1)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Spacing.xl)
-                .background(
-                    RoundedRectangle(cornerRadius: Radius.lg)
-                        .fill(Color.dianeSurface)
-                        .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Color.dianeBorder, lineWidth: 1))
-                )
-                .padding(.horizontal, Spacing.lg)
+            Text(item.title)
+                .font(.dianeSubhead)
+                .foregroundStyle(Color.dianeTextPrimary)
+                .multilineTextAlignment(.leading)
+                .lineLimit(2)
+
+            if let subtitle = item.subtitle {
+                Text(subtitle)
+                    .font(.dianeCaption)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
             }
+        }
+        .padding(Spacing.sm)
+        .frame(width: cardWidth, alignment: .leading)
+        .dianeCardStyle()
+    }
+
+    @ViewBuilder
+    private var thumbnail: some View {
+        if let t = item.thumbnail, let url = URL(string: t) {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image): image.resizable().scaledToFill()
+                default: placeholder
+                }
+            }
+        } else {
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
+        ZStack {
+            Color.dianePrimary.opacity(0.12)
+            Image(systemName: item.type.lowercased() == "video" ? "play.circle.fill" : "doc.text.fill")
+                .font(.dianeHeadline)
+                .foregroundStyle(Color.dianePrimary)
         }
     }
 }
@@ -1070,113 +1243,135 @@ struct ArticlesVideosSection: View {
 
 struct AssessmentsSection: View {
     let items: [HomeAssessment]
+    var status: HomeLoadStatus = .loaded
+    var onRetry: () -> Void = {}
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Assessments")
-                        .font(.dianeSubhead)
-                        .foregroundStyle(Color.dianeTextPrimary)
-                    Text("Know yourself better")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundStyle(Color.dianeTextSecondary)
-                }
-                Spacer()
-                Text("View all")
-                    .font(.dianeCaption)
-                    .foregroundStyle(Color.dianeSecondary)
-            }
-            .padding(.horizontal, Spacing.lg)
+            HomeSectionHeader(title: "Assessments",
+                              subtitle: "Know yourself better",
+                              accessory: "View all")
 
-            if items.isEmpty {
-                VStack(spacing: Spacing.md) {
-                    ZStack {
-                        Circle()
-                            .fill(Color(hex: "E2F5EC"))
-                            .frame(width: 64, height: 64)
-                        Image(systemName: "checklist.checked")
-                            .font(.system(size: 26, weight: .medium))
-                            .foregroundStyle(Color(hex: "3DAD78"))
-                    }
-                    VStack(spacing: Spacing.xs) {
-                        Text("No assessments taken")
-                            .font(.dianeSubhead)
-                            .foregroundStyle(Color.dianeTextPrimary)
-                        Text("Complete assessments to gain deeper\ninsights into your mental wellness")
-                            .font(.dianeCaption)
-                            .foregroundStyle(Color.dianeTextSecondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    Button {} label: {
-                        HStack(spacing: Spacing.xs) {
-                            Text("Start Assessment")
-                                .font(.dianeLabel)
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: 10, weight: .semibold))
-                        }
-                        .foregroundStyle(Color(hex: "3DAD78"))
-                        .padding(.horizontal, Spacing.lg)
-                        .padding(.vertical, Spacing.sm)
-                        .background(
-                            Capsule().strokeBorder(Color(hex: "3DAD78").opacity(0.4), lineWidth: 1)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Spacing.xl)
-                .background(
-                    RoundedRectangle(cornerRadius: Radius.lg)
-                        .fill(Color.dianeSurface)
-                        .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Color.dianeBorder, lineWidth: 1))
+            if status == .loading {
+                HomeSkeletonRow(width: 200, height: 150)
+            } else if status == .failed && items.isEmpty {
+                HomeErrorState(what: "assessments", onRetry: onRetry)
+            } else if items.isEmpty {
+                HomeEmptyState(
+                    icon: "checklist.checked",
+                    tint: Color.dianeSuccess,
+                    title: "No assessments taken",
+                    message: "Complete assessments to gain deeper insights into your mental wellness",
+                    cta: "Start Assessment"
                 )
-                .padding(.horizontal, Spacing.lg)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Spacing.sm) {
+                        ForEach(items) { item in AssessmentCard(item: item) }
+                    }
+                    .padding(.horizontal, Layout.screenMargin)
+                    .padding(.vertical, Spacing.sm)
+                }
             }
         }
     }
 }
 
-// MARK: - Self Tests Carousel
+struct AssessmentCard: View {
+    let item: HomeAssessment
+    @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 200
 
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            Image(systemName: item.icon)
+                .font(.dianeSubhead)
+                .foregroundStyle(Color(hex: item.iconFg))
+                .frame(width: 44, height: 44)
+                .background(Color(hex: item.iconBg), in: RoundedRectangle.diane(Radius.md))
+                .accessibilityHidden(true)
+            Text(item.title)
+                .font(.dianeSubhead)
+                .foregroundStyle(Color.dianeTextPrimary)
+                .lineLimit(2)
+            Text(item.subtitle)
+                .font(.dianeCaption)
+                .foregroundStyle(Color.dianeTextSecondary)
+                .lineLimit(3)
+            Spacer(minLength: 0)
+        }
+        .padding(Spacing.md)
+        .frame(width: cardWidth, alignment: .leading)
+        .frame(minHeight: 150, alignment: .topLeading)
+        .dianeCardStyle()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Self Tests Carousel
 
 struct SelfTestsSection: View {
     let items: [HomeSelfTest]
+    var status: HomeLoadStatus = .loaded
+    var onRetry: () -> Void = {}
     @State private var currentIndex = 0
+    @ScaledMetric(relativeTo: .body) private var pageHeight: CGFloat = 250
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .lastTextBaseline) {
+                VStack(alignment: .leading, spacing: Spacing.xs / 2) {
                     Text("Discover Yourself")
                         .font(.dianeSubhead)
                         .foregroundStyle(Color.dianeTextPrimary)
+                        .accessibilityAddTraits(.isHeader)
                     Text("Take a self-test")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .font(.dianeBodySmall)
                         .foregroundStyle(Color.dianeTextSecondary)
                 }
-                Spacer()
-                HStack(spacing: 5) {
+                Spacer(minLength: Spacing.sm)
+                HStack(spacing: Spacing.xs) {
                     ForEach(0..<items.count, id: \.self) { i in
                         Capsule()
                             .fill(i == currentIndex ? Color.dianePrimary : Color.dianeBorder)
                             .frame(width: i == currentIndex ? 16 : 5, height: 5)
-                            .animation(Motion.smooth, value: currentIndex)
                     }
                 }
+                .dianeAnimation(Motion.smooth, value: currentIndex)
+                .accessibilityHidden(true)
             }
-            .padding(.horizontal, Spacing.lg)
+            .padding(.horizontal, Layout.screenMargin)
 
-            if !items.isEmpty {
+            if status == .loading {
+                RoundedRectangle.diane(Radius.xl)
+                    .fill(Color.dianeSurface)
+                    .overlay(RoundedRectangle.diane(Radius.xl).strokeBorder(Color.dianeBorderSubtle, lineWidth: 1))
+                    .frame(height: pageHeight - Spacing.xl)
+                    .shimmer()
+                    .clipShape(RoundedRectangle.diane(Radius.xl))
+                    .padding(.horizontal, Layout.screenMargin)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Loading self tests")
+            } else if status == .failed && items.isEmpty {
+                HomeErrorState(what: "self tests", onRetry: onRetry)
+            } else if items.isEmpty {
+                HomeEmptyState(
+                    icon: "brain.head.profile",
+                    tint: Color.dianeInfo,
+                    title: "No self tests available",
+                    message: "Short quizzes to understand your mood, stress and habits will appear here."
+                )
+            } else {
                 TabView(selection: $currentIndex) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { idx, test in
                         SelfTestCard(item: test)
-                            .padding(.horizontal, Spacing.lg)
+                            .padding(.horizontal, Layout.screenMargin)
+                            .padding(.vertical, Spacing.sm)
                             .tag(idx)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 220)
-                .animation(Motion.smooth, value: currentIndex)
+                .frame(height: pageHeight)
+                .dianeAnimation(Motion.smooth, value: currentIndex)
             }
         }
     }
@@ -1186,16 +1381,15 @@ struct SelfTestCard: View {
     let item: HomeSelfTest
 
     var body: some View {
+        // Gradient and icon colours come from the API.
         let gradientColors = [Color(hex: item.gradientStart), Color(hex: item.gradientEnd)]
         ZStack(alignment: .bottomLeading) {
-            // Gradient background
             LinearGradient(
                 colors: gradientColors,
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
 
-            // Decorative circles
             Circle()
                 .fill(.white.opacity(0.06))
                 .frame(width: 180, height: 180)
@@ -1205,61 +1399,51 @@ struct SelfTestCard: View {
                 .frame(width: 120, height: 120)
                 .offset(x: 200, y: 40)
 
-            // Content
             VStack(alignment: .leading, spacing: Spacing.md) {
-                // Icon + duration row
                 HStack(alignment: .top) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: Radius.sm)
-                            .fill(Color(hex: item.iconBg))
-                            .frame(width: 44, height: 44)
-                        Image(systemName: item.icon)
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(Color(hex: item.iconFg))
-                    }
+                    Image(systemName: item.icon)
+                        .font(.dianeSubhead)
+                        .foregroundStyle(Color(hex: item.iconFg))
+                        .frame(width: 44, height: 44)
+                        .background(Color(hex: item.iconBg), in: RoundedRectangle.diane(Radius.md))
+                        .accessibilityHidden(true)
                     Spacer()
-                    HStack(spacing: Spacing.xs) {
-                        Image(systemName: "clock")
-                            .font(.system(size: 10))
-                        Text(item.duration)
-                            .font(.dianeCaption)
-                    }
-                    .foregroundStyle(.white.opacity(0.75))
-                    .padding(.horizontal, Spacing.sm)
-                    .padding(.vertical, 4)
-                    .background(.white.opacity(0.15), in: Capsule())
+                    Label(item.duration, systemImage: "clock")
+                        .font(.dianeCaption)
+                        .foregroundStyle(.white.opacity(0.92))
+                        .padding(.horizontal, Spacing.sm)
+                        .padding(.vertical, Spacing.xs)
+                        .background(.white.opacity(0.18), in: Capsule())
                 }
 
-                // Title
                 Text(item.title)
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .font(.dianeHeadline)
                     .foregroundStyle(.white)
                     .lineLimit(2)
 
-                // Subtitle
                 Text(item.subtitle)
-                    .font(.dianeCaption)
-                    .foregroundStyle(.white.opacity(0.80))
+                    .font(.dianeBodySmall)
+                    .foregroundStyle(.white.opacity(0.9))
                     .lineLimit(2)
 
-                // Button
                 Button {} label: {
                     HStack(spacing: Spacing.xs) {
-                        Text("Take Test")
-                            .font(.dianeLabel)
+                        Text("Take Test").font(.dianeLabel)
                         Image(systemName: "arrow.right")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.dianeCaption.weight(.bold))
+                            .accessibilityHidden(true)
                     }
                     .foregroundStyle(gradientColors[0])
-                    .padding(.horizontal, Spacing.md)
-                    .padding(.vertical, Spacing.sm)
+                    .padding(.horizontal, Spacing.lg)
+                    .frame(minHeight: Layout.minTapTarget)
                     .background(.white, in: Capsule())
+                    .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DianePressStyle())
             }
             .padding(Spacing.lg)
         }
-        .clipShape(RoundedRectangle(cornerRadius: Radius.xl))
+        .dianeClip(Radius.xl)
         .dianeElevation(Elevation.mid)
     }
 }
@@ -1289,7 +1473,7 @@ private struct TopicItem: Identifiable, Hashable {
 
 private let topicCategories: [TopicCategory] = [
     .init(
-        name: "Anxiety, Stress & Burnout", icon: "brain.head.profile", color: Color(hex: "7B6CF0"),
+        name: "Anxiety, Stress & Burnout", icon: "brain.head.profile", color: Color.dianePrimary,
         subtitle: "Manage worry, panic, and daily pressure",
         topics: [
             .init(title: "Generalized Anxiety",      subtitle: "Persistent worry and overthinking",          icon: "waveform.path.ecg"),
@@ -1302,7 +1486,7 @@ private let topicCategories: [TopicCategory] = [
         ]
     ),
     .init(
-        name: "Mood, Depression & Low Motivation", icon: "cloud.drizzle.fill", color: Color(hex: "3A7FC1"),
+        name: "Mood, Depression & Low Motivation", icon: "cloud.drizzle.fill", color: Color.dianeInfo,
         subtitle: "Navigate low mood, sadness, and motivation",
         topics: [
             .init(title: "Depression",                subtitle: "Persistent sadness and hopelessness",        icon: "moon.zzz.fill"),
@@ -1315,7 +1499,7 @@ private let topicCategories: [TopicCategory] = [
         ]
     ),
     .init(
-        name: "Relationships & Social Dynamics", icon: "person.2.fill", color: Color(hex: "C0396B"),
+        name: "Relationships & Social Dynamics", icon: "person.2.fill", color: Color.dianePink,
         subtitle: "Build healthier connections with others",
         topics: [
             .init(title: "Romantic Relationships",    subtitle: "Intimacy, trust, and communication",         icon: "heart.fill"),
@@ -1329,7 +1513,7 @@ private let topicCategories: [TopicCategory] = [
         ]
     ),
     .init(
-        name: "Self-Esteem, Identity & Self-Discovery", icon: "sparkles", color: Color(hex: "9B59B6"),
+        name: "Self-Esteem, Identity & Self-Discovery", icon: "sparkles", color: Color.dianePurple,
         subtitle: "Understand who you are and who you want to be",
         topics: [
             .init(title: "Self-Esteem",               subtitle: "Building confidence and self-worth",         icon: "star.fill"),
@@ -1342,7 +1526,7 @@ private let topicCategories: [TopicCategory] = [
         ]
     ),
     .init(
-        name: "Career, Academics & Decision-Making", icon: "briefcase.fill", color: Color(hex: "C98A1A"),
+        name: "Career, Academics & Decision-Making", icon: "briefcase.fill", color: Color.dianeWarning,
         subtitle: "Navigate work, studies, and big life choices",
         topics: [
             .init(title: "Career Stress",             subtitle: "Pressure, burnout, or job dissatisfaction",  icon: "building.2.fill"),
@@ -1355,7 +1539,7 @@ private let topicCategories: [TopicCategory] = [
         ]
     ),
     .init(
-        name: "Grief, Loss & Life Transitions", icon: "leaf.fill", color: Color(hex: "3DAD78"),
+        name: "Grief, Loss & Life Transitions", icon: "leaf.fill", color: Color.dianeSuccess,
         subtitle: "Heal through endings, change, and new beginnings",
         topics: [
             .init(title: "Grief & Bereavement",       subtitle: "Processing the loss of a loved one",         icon: "cloud.rain.fill"),
@@ -1368,7 +1552,7 @@ private let topicCategories: [TopicCategory] = [
         ]
     ),
     .init(
-        name: "Emotional Regulation & Impulse Control", icon: "heart.text.square.fill", color: Color(hex: "E5534B"),
+        name: "Emotional Regulation & Impulse Control", icon: "heart.text.square.fill", color: Color.dianeError,
         subtitle: "Manage intense emotions and reactive patterns",
         topics: [
             .init(title: "Emotional Regulation",      subtitle: "Managing intense or overwhelming feelings",  icon: "dial.medium.fill"),
@@ -1381,7 +1565,7 @@ private let topicCategories: [TopicCategory] = [
         ]
     ),
     .init(
-        name: "Habits, Sleep & Daily Mental Wellness", icon: "bolt.heart.fill", color: Color(hex: "F0A429"),
+        name: "Habits, Sleep & Daily Mental Wellness", icon: "bolt.heart.fill", color: Color.dianeWarning,
         subtitle: "Build routines that support your mind and body",
         topics: [
             .init(title: "Sleep & Rest",              subtitle: "Improving sleep quality and routines",       icon: "moon.fill"),
@@ -1410,7 +1594,7 @@ private let topicCategories: [TopicCategory] = [
         ]
     ),
     .init(
-        name: "Sexual Wellness & Intimacy", icon: "heart.circle.fill", color: Color(hex: "C0396B"),
+        name: "Sexual Wellness & Intimacy", icon: "heart.circle.fill", color: Color.dianePink,
         subtitle: "Explore healthy intimacy and sexual wellbeing",
         topics: [
             .init(title: "Sexual Wellness",           subtitle: "Healthy attitudes toward intimacy",          icon: "heart.circle.fill"),
@@ -1424,14 +1608,106 @@ private let topicCategories: [TopicCategory] = [
     ),
 ]
 
+// MARK: - Wizard option card
+// One row component for every selectable option in the wizard.
+
+private struct WizardOptionCard: View {
+    enum Accessory {
+        case chevron(badge: String?)   // navigates on tap
+        case selection(Bool)           // toggles / chooses
+    }
+
+    let icon: String
+    let title: String
+    let subtitle: String
+    let color: Color
+    let accessory: Accessory
+    var isProminent: Bool = false      // larger padding + headline title
+    let action: () -> Void
+
+    private var isSelected: Bool {
+        if case .selection(let on) = accessory { return on }
+        return false
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Spacing.md) {
+                Image(systemName: icon)
+                    .font(.dianeBody.weight(.semibold))
+                    .foregroundStyle(color)
+                    .frame(width: 40, height: 40)
+                    .background(color.opacity(isSelected ? 0.22 : 0.12), in: RoundedRectangle.diane(Radius.sm))
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: Spacing.xs / 2) {
+                    Text(title)
+                        .font(isProminent ? .dianeSubhead : .dianeBody.weight(.medium))
+                        .foregroundStyle(Color.dianeTextPrimary)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                    Text(subtitle)
+                        .font(.dianeBodySmall)
+                        .foregroundStyle(Color.dianeTextSecondary)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                }
+
+                Spacer(minLength: Spacing.sm)
+
+                switch accessory {
+                case .chevron(let badge):
+                    HStack(spacing: Spacing.xs) {
+                        if let badge {
+                            Text(badge)
+                                .font(.dianeCaption)
+                                .foregroundStyle(color)
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.dianeCaption.weight(.semibold))
+                            .foregroundStyle(Color.dianeTextSecondary)
+                    }
+                    .accessibilityHidden(true)
+                case .selection(let on):
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                        .font(.dianeSubhead)
+                        .foregroundStyle(on ? color : Color.dianeBorder)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, Spacing.md)
+            .padding(.vertical, isProminent ? Spacing.md : Spacing.sm)
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .background(
+                RoundedRectangle.diane(Radius.md)
+                    .fill(isSelected ? color.opacity(0.08) : Color.dianeSurface)
+                    .overlay(
+                        RoundedRectangle.diane(Radius.md)
+                            .strokeBorder(isSelected ? color : Color.dianeBorderSubtle,
+                                          lineWidth: isSelected ? 2 : 1)
+                    )
+            )
+            .contentShape(RoundedRectangle.diane(Radius.md))
+        }
+        .buttonStyle(DianePressStyle())
+        .dianeAnimation(Motion.smooth, value: isSelected)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+// MARK: - New Session Sheet (6-step wizard)
+
 struct NewSessionSheet: View {
     let onSessionCreated: (Session) -> Void
     @StateObject private var vm = SessionViewModel()
     @Environment(\.dismiss) var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum ScheduleChoice { case now, later }
 
     @State private var step = 0                          // 0 expert · 1 category · 2 subcategory · 3 mode · 4 begin/schedule · 5 date
+    @State private var goingForward = true
     @State private var expertChoice: ExpertChoice = .diane
     @State private var selectedCategory: TopicCategory? = nil
     @State private var selectedTopics: Set<TopicItem> = []
@@ -1448,27 +1724,28 @@ struct NewSessionSheet: View {
                 LinearGradient.dianeBackground.ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    // ── Progress bar ──────────────────────────────────
                     progressBar
-                        .padding(.horizontal, Spacing.lg)
+                        .padding(.horizontal, Layout.screenMargin)
                         .padding(.top, Spacing.sm)
                         .padding(.bottom, Spacing.md)
 
-                    // ── Step content ──────────────────────────────────
                     ZStack {
-                        if step == 0 { step0.transition(stepTransition(forward: true)) }
-                        if step == 1 { step1.transition(stepTransition(forward: step > 0)) }
-                        if step == 2 { step2.transition(stepTransition(forward: step > 1)) }
-                        if step == 3 { step3.transition(stepTransition(forward: step > 2)) }
-                        if step == 4 { step4.transition(stepTransition(forward: step > 3)) }
-                        if step == 5 { step5.transition(stepTransition(forward: step > 4)) }
+                        switch step {
+                        case 0: step0
+                        case 1: step1
+                        case 2: step2
+                        case 3: step3
+                        case 4: step4
+                        default: step5
+                        }
                     }
-                    .animation(Motion.smooth, value: step)
+                    .id(step)
+                    .transition(stepTransition)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    // ── Navigation buttons ────────────────────────────
-                    navButtons
+                    bottomBar
                 }
+                .dianeAnimation(Motion.smooth, value: step)
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1477,50 +1754,67 @@ struct NewSessionSheet: View {
                         .foregroundStyle(Color.dianeTextSecondary)
                 }
                 ToolbarItem(placement: .principal) {
-                    Text(stepTitle)
+                    Text("Step \(step + 1) of \(totalSteps)")
                         .font(.dianeLabel)
                         .foregroundStyle(Color.dianeTextSecondary)
                 }
             }
+            .sensoryFeedback(.selection, trigger: step)
+            .sensoryFeedback(.selection, trigger: selectedTopics.count)
         }
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(Radius.xl)
         .onDisappear {
             if let s = pendingSession, s.status == .active { onSessionCreated(s) }
         }
     }
 
-    // MARK: Progress bar
+    // MARK: Chrome
+
     private var progressBar: some View {
         HStack(spacing: Spacing.xs) {
             ForEach(0..<totalSteps, id: \.self) { i in
                 Capsule()
-                    .fill(i <= step ? Color.dianePrimary : Color.dianeBorder)
+                    .fill(i <= step ? Color.dianePrimary : Color.dianeBorderSubtle)
                     .frame(height: 4)
-                    .animation(Motion.smooth, value: step)
             }
         }
+        .dianeAnimation(Motion.smooth, value: step)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Progress")
+        .accessibilityValue("Step \(step + 1) of \(totalSteps)")
     }
 
-    private var stepTitle: String {
-        switch step {
-        case 0: return "Step 1 of 6 · Expert"
-        case 1: return "Step 2 of 6 · Focus Area"
-        case 2: return "Step 3 of 6 · \(selectedCategory?.name ?? "Topics")"
-        case 3: return "Step 4 of 6 · Session Mode"
-        case 4: return "Step 5 of 6 · When to Start"
-        default: return "Step 6 of 6 · Schedule"
-        }
-    }
-
-    private func stepTransition(forward: Bool) -> AnyTransition {
-        .asymmetric(
-            insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-            removal:   .move(edge: forward ? .leading  : .trailing).combined(with: .opacity)
+    private var stepTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .move(edge: goingForward ? .trailing : .leading).combined(with: .opacity),
+            removal:   .move(edge: goingForward ? .leading  : .trailing).combined(with: .opacity)
         )
     }
 
+    private func go(to newStep: Int) {
+        goingForward = newStep > step
+        withAnimation(Motion.smooth) { step = newStep }
+    }
+
+    /// Scrollable container so large text sizes never push content off screen.
+    private func stepScroll<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ScrollView {
+            VStack(spacing: Spacing.lg) { content() }
+                .padding(.horizontal, Layout.screenMargin)
+                .padding(.bottom, Spacing.lg)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
+    }
+
     // MARK: - Step 0 · Expert choice
+
     private var step0: some View {
-        VStack(spacing: Spacing.lg) {
+        stepScroll {
             stepHeader(
                 icon: "person.badge.shield.checkmark.fill",
                 iconColor: Color.dianePrimary,
@@ -1528,516 +1822,264 @@ struct NewSessionSheet: View {
                 subtitle: "How would you like to be matched?"
             )
 
-            // Primary option — full card
             Button {
-                withAnimation(Motion.smooth) {
-                    expertChoice = .diane
-                    step = 1
-                }
+                expertChoice = .diane
+                go(to: 1)
             } label: {
                 HStack(spacing: Spacing.md) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: Radius.sm)
-                            .fill(.white.opacity(0.20))
-                            .frame(width: 42, height: 42)
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
+                    Image(systemName: "sparkles")
+                        .font(.dianeSubhead)
+                        .foregroundStyle(Color.dianeOnPrimary)
+                        .frame(width: 44, height: 44)
+                        .background(.white.opacity(0.22), in: RoundedRectangle.diane(Radius.md))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Spacing.xs / 2) {
                         Text("Let Diane Choose")
                             .font(.dianeSubhead)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color.dianeOnPrimary)
                         Text("AI-matched to your needs")
                             .font(.dianeBodySmall)
-                            .foregroundStyle(.white.opacity(0.75))
+                            .foregroundStyle(Color.dianeOnPrimary.opacity(0.92))
                     }
-                    Spacer()
+                    Spacer(minLength: Spacing.sm)
                     Image(systemName: "arrow.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.80))
+                        .font(.dianeBody.weight(.semibold))
+                        .foregroundStyle(Color.dianeOnPrimary.opacity(0.9))
+                        .accessibilityHidden(true)
                 }
-                .padding(Spacing.md)
-                .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.lg))
-                .shadow(color: Color.dianePrimary.opacity(0.35), radius: 12, y: 4)
+                .padding(Spacing.lg)
+                .frame(maxWidth: .infinity)
+                .background(LinearGradient.dianePrimary, in: RoundedRectangle.diane(Radius.lg))
+                .dianeElevation(Elevation.action)
+                .contentShape(RoundedRectangle.diane(Radius.lg))
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, Spacing.lg)
+            .buttonStyle(DianePressStyle())
+            .accessibilityElement(children: .combine)
 
-            // Secondary option — text link
             Button {
-                withAnimation(Motion.smooth) {
-                    expertChoice = .manual
-                    step = 1
-                }
+                expertChoice = .manual
+                go(to: 1)
             } label: {
                 HStack(spacing: Spacing.xs) {
                     Text("Browse & choose my own expert")
                         .font(.dianeBody)
-                        .foregroundStyle(Color.dianeTextSecondary)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.dianeTextPlaceholder)
+                        .font(.dianeCaption.weight(.semibold))
+                        .accessibilityHidden(true)
                 }
+                .foregroundStyle(Color.dianePrimary)
+                .frame(maxWidth: .infinity, minHeight: Layout.minTapTarget)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-
-            Spacer()
+            .buttonStyle(DianePressStyle(pressedScale: 1))
         }
     }
 
     // MARK: - Step 1 · Category list
+
     private var step1: some View {
-        VStack(spacing: 0) {
+        stepScroll {
             stepHeader(
                 icon: "list.bullet.rectangle.portrait.fill",
-                iconColor: Color(hex: "3A7FC1"),
+                iconColor: Color.dianeInfo,
                 title: "What Would You Like to Work On?",
                 subtitle: "Choose a focus area to get started"
             )
-            .padding(.horizontal, Spacing.lg)
-            .padding(.bottom, Spacing.lg)
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: Spacing.sm) {
-                    ForEach(topicCategories) { cat in
-                        categoryCard(cat)
+            VStack(spacing: Spacing.sm) {
+                ForEach(topicCategories) { cat in
+                    WizardOptionCard(
+                        icon: cat.icon,
+                        title: cat.name,
+                        subtitle: cat.subtitle,
+                        color: cat.color,
+                        accessory: .chevron(badge: "\(cat.topics.count)")
+                    ) {
+                        selectedCategory = cat
+                        selectedTopics.removeAll()
+                        go(to: 2)
                     }
                 }
-                .padding(.horizontal, Spacing.lg)
-                .padding(.bottom, Spacing.lg)
             }
         }
-    }
-
-    @ViewBuilder
-    private func categoryCard(_ cat: TopicCategory) -> some View {
-        Button {
-            withAnimation(Motion.smooth) {
-                selectedCategory = cat
-                selectedTopics.removeAll()
-                step = 2
-            }
-        } label: {
-            HStack(spacing: Spacing.md) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: Radius.sm)
-                        .fill(cat.color.opacity(0.12))
-                        .frame(width: 36, height: 36)
-                    Image(systemName: cat.icon)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(cat.color)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(cat.name)
-                        .font(.dianeBody)
-                        .foregroundStyle(Color.dianeTextPrimary)
-                        .lineLimit(1)
-                    Text(cat.subtitle)
-                        .font(.dianeBodySmall)
-                        .foregroundStyle(Color.dianeTextSecondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-                HStack(spacing: 4) {
-                    Text("\(cat.topics.count)")
-                        .font(.dianeCaption)
-                        .foregroundStyle(cat.color)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.dianeTextPlaceholder)
-                }
-            }
-            .padding(.horizontal, Spacing.md)
-            .frame(height: 56)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.md)
-                    .fill(Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.md)
-                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
-            )
-        }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Step 2 · Subcategory list
+
     private var step2: some View {
-        VStack(spacing: 0) {
+        stepScroll {
             if let cat = selectedCategory {
-                // Back-to-categories breadcrumb
-                Button {
-                    withAnimation(Motion.smooth) { step = 1 }
-                } label: {
-                    HStack(spacing: Spacing.xs) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text(cat.name)
-                            .font(.dianeLabel)
-                    }
-                    .foregroundStyle(cat.color)
+                Button { go(to: 1) } label: {
+                    Label(cat.name, systemImage: "chevron.left")
+                        .font(.dianeLabel)
+                        .foregroundStyle(cat.color)
+                        .frame(maxWidth: .infinity, minHeight: Layout.minTapTarget, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Spacing.lg)
-                .padding(.bottom, Spacing.sm)
+                .buttonStyle(DianePressStyle(pressedScale: 1))
+                .accessibilityLabel("Back to focus areas, \(cat.name)")
 
                 stepHeader(
                     icon: cat.icon,
                     iconColor: cat.color,
                     title: "Pick Your Topics",
-                    subtitle: "Select all that apply — you can choose more than one"
+                    subtitle: "Select all that apply. You can choose more than one."
                 )
-                .padding(.horizontal, Spacing.lg)
-                .padding(.bottom, Spacing.lg)
 
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: Spacing.sm) {
-                        ForEach(cat.topics) { topic in
-                            topicCard(topic, color: cat.color)
+                VStack(spacing: Spacing.sm) {
+                    ForEach(cat.topics) { topic in
+                        let isOn = selectedTopics.contains(topic)
+                        WizardOptionCard(
+                            icon: topic.icon,
+                            title: topic.title,
+                            subtitle: topic.subtitle,
+                            color: cat.color,
+                            accessory: .selection(isOn)
+                        ) {
+                            if isOn { selectedTopics.remove(topic) }
+                            else    { selectedTopics.insert(topic) }
                         }
                     }
-                    .padding(.horizontal, Spacing.lg)
-                    .padding(.bottom, Spacing.lg)
                 }
             }
         }
-    }
-
-    @ViewBuilder
-    private func topicCard(_ topic: TopicItem, color: Color) -> some View {
-        let isSelected = selectedTopics.contains(topic)
-        Button {
-            withAnimation(Motion.smooth) {
-                if isSelected { selectedTopics.remove(topic) }
-                else          { selectedTopics.insert(topic) }
-            }
-        } label: {
-            HStack(spacing: Spacing.md) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: Radius.xs)
-                        .fill(isSelected ? color : color.opacity(0.10))
-                        .frame(width: 36, height: 36)
-                    Image(systemName: topic.icon)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(isSelected ? .white : color)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(topic.title)
-                        .font(.dianeBody)
-                        .foregroundStyle(Color.dianeTextPrimary)
-                        .lineLimit(1)
-                    Text(topic.subtitle)
-                        .font(.dianeBodySmall)
-                        .foregroundStyle(Color.dianeTextSecondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 18))
-                    .foregroundStyle(isSelected ? color : Color.dianeBorder)
-                    .animation(Motion.smooth, value: isSelected)
-            }
-            .padding(.horizontal, Spacing.md)
-            .frame(height: 56)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.md)
-                    .fill(isSelected ? color.opacity(0.06) : Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.md)
-                        .strokeBorder(isSelected ? color.opacity(0.5) : Color.dianeBorder,
-                                      lineWidth: isSelected ? 1.5 : 1))
-            )
-        }
-        .buttonStyle(.plain)
-        .animation(Motion.smooth, value: isSelected)
     }
 
     // MARK: - Step 3 · Session mode
+
     private var step3: some View {
-        VStack(spacing: Spacing.md) {
+        stepScroll {
             stepHeader(
                 icon: "rectangle.on.rectangle.angled",
-                iconColor: Color(hex: "C0396B"),
+                iconColor: Color.dianePurple,
                 title: "Choose Session Mode",
                 subtitle: "How would you like to connect with your therapist?"
             )
-
             VStack(spacing: Spacing.sm) {
                 modeCard(.chat,  icon: "bubble.left.and.bubble.right.fill", title: "Chat Session",
-                         subtitle: "Text-based therapy at your own pace, anytime",
-                         color: Color(hex: "7B6CF0"))
+                         subtitle: "Text-based therapy at your own pace, anytime", color: Color.dianePrimary)
                 modeCard(.voice, icon: "mic.fill", title: "Voice Call",
-                         subtitle: "Speak directly with your therapist over audio",
-                         color: Color(hex: "3DAD78"))
+                         subtitle: "Speak directly with your therapist over audio", color: Color.dianeSuccess)
                 modeCard(.video, icon: "video.fill", title: "Video Session",
-                         subtitle: "Face-to-face therapy for a more personal connection",
-                         color: Color(hex: "3A7FC1"))
+                         subtitle: "Face-to-face therapy for a more personal connection", color: Color.dianeInfo)
             }
-            .padding(.horizontal, Spacing.lg)
-
-            Spacer()
         }
     }
 
-    @ViewBuilder
     private func modeCard(_ mode: SessionMode, icon: String, title: String, subtitle: String, color: Color) -> some View {
-        let isSelected = sessionMode == mode
-        Button { withAnimation(Motion.smooth) { sessionMode = mode } } label: {
-            HStack(spacing: Spacing.md) {
-                ZStack {
-                    Circle()
-                        .fill(isSelected ? color : color.opacity(0.10))
-                        .frame(width: 36, height: 36)
-                    Image(systemName: icon)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(isSelected ? .white : color)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.dianeBody)
-                        .foregroundStyle(Color.dianeTextPrimary)
-                        .lineLimit(1)
-                    Text(subtitle)
-                        .font(.dianeBodySmall)
-                        .foregroundStyle(Color.dianeTextSecondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 18))
-                    .foregroundStyle(isSelected ? color : Color.dianeBorder)
-            }
-            .padding(.horizontal, Spacing.md)
-            .frame(height: 56)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.md)
-                    .fill(isSelected ? color.opacity(0.06) : Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.md)
-                        .strokeBorder(isSelected ? color.opacity(0.5) : Color.dianeBorder,
-                                      lineWidth: isSelected ? 1.5 : 1))
-            )
-        }
-        .buttonStyle(.plain)
-        .animation(Motion.smooth, value: isSelected)
+        WizardOptionCard(
+            icon: icon, title: title, subtitle: subtitle, color: color,
+            accessory: .selection(sessionMode == mode)
+        ) { sessionMode = mode }
     }
 
     // MARK: - Step 4 · Begin now vs schedule
+
     private var step4: some View {
-        VStack(spacing: Spacing.lg) {
+        stepScroll {
             stepHeader(
                 icon: "clock.badge.questionmark",
-                iconColor: Color(hex: "C98A1A"),
+                iconColor: Color.dianeWarning,
                 title: "When Would You Like to Start?",
                 subtitle: "Begin right now or schedule for a future time"
             )
             VStack(spacing: Spacing.sm) {
-                scheduleChoiceCard(
-                    choice: .now,
-                    icon: "bolt.fill",
-                    title: "Begin Now",
+                WizardOptionCard(
+                    icon: "bolt.fill", title: "Begin Now",
                     subtitle: "Jump straight into your session with Diane",
-                    color: Color.dianePrimary
-                )
-                scheduleChoiceCard(
-                    choice: .later,
-                    icon: "calendar.badge.clock",
-                    title: "Schedule for Later",
+                    color: Color.dianePrimary, accessory: .selection(scheduleChoice == .now), isProminent: true
+                ) { scheduleChoice = .now }
+                WizardOptionCard(
+                    icon: "calendar.badge.clock", title: "Schedule for Later",
                     subtitle: "Pick a date and time that works best for you",
-                    color: Color(hex: "C98A1A")
-                )
+                    color: Color.dianeWarning, accessory: .selection(scheduleChoice == .later), isProminent: true
+                ) { scheduleChoice = .later }
             }
-            .padding(.horizontal, Spacing.lg)
-            Spacer()
         }
-    }
-
-    @ViewBuilder
-    private func scheduleChoiceCard(choice: ScheduleChoice, icon: String, title: String, subtitle: String, color: Color) -> some View {
-        let isSelected = scheduleChoice == choice
-        Button { withAnimation(Motion.smooth) { scheduleChoice = choice } } label: {
-            HStack(spacing: Spacing.md) {
-                ZStack {
-                    Circle()
-                        .fill(isSelected ? color : color.opacity(0.10))
-                        .frame(width: 40, height: 40)
-                    Image(systemName: icon)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(isSelected ? .white : color)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.dianeSubhead)
-                        .foregroundStyle(Color.dianeTextPrimary)
-                    Text(subtitle)
-                        .font(.dianeBodySmall)
-                        .foregroundStyle(Color.dianeTextSecondary)
-                }
-                Spacer()
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20))
-                    .foregroundStyle(isSelected ? color : Color.dianeBorder)
-            }
-            .padding(Spacing.md)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
-                    .fill(isSelected ? color.opacity(0.06) : Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                        .strokeBorder(isSelected ? color.opacity(0.5) : Color.dianeBorder,
-                                      lineWidth: isSelected ? 1.5 : 1))
-            )
-        }
-        .buttonStyle(.plain)
-        .animation(Motion.smooth, value: isSelected)
     }
 
     // MARK: - Step 5 · Date & time (schedule path only)
+
     private var step5: some View {
-        VStack(spacing: Spacing.md) {
+        stepScroll {
             stepHeader(
                 icon: "calendar.badge.clock",
-                iconColor: Color(hex: "C98A1A"),
+                iconColor: Color.dianeWarning,
                 title: "Pick a Date & Time",
                 subtitle: "Choose when you'd like your session to begin"
             )
             DatePicker(
-                "",
+                "Session date and time",
                 selection: $selectedDate,
                 in: Date()...,
                 displayedComponents: [.date, .hourAndMinute]
             )
+            .labelsHidden()
             .datePickerStyle(.graphical)
             .tint(Color.dianePrimary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Spacing.sm)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
-                    .fill(Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
-            )
-            .padding(.horizontal, Spacing.lg)
-            if let error = vm.errorMessage {
-                DianeErrorBanner(message: error)
-                    .padding(.horizontal, Spacing.lg)
-            }
-            Spacer()
+            .padding(Spacing.sm)
+            .dianeCardStyle()
         }
     }
 
-    // MARK: - Nav buttons
-    private var navButtons: some View {
-        HStack(spacing: Spacing.sm) {
-            if step > 0 && step != 1 {
-                Button {
-                    withAnimation(Motion.smooth) {
-                        step = step == 2 ? 1 : step - 1
-                    }
-                } label: {
-                    HStack(spacing: Spacing.xs) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("Back")
-                            .font(.dianeLabel)
-                    }
-                    .foregroundStyle(Color.dianeTextSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Spacing.sm)
-                    .background(
-                        RoundedRectangle(cornerRadius: Radius.md)
-                            .fill(Color.dianeSurface)
-                            .overlay(RoundedRectangle(cornerRadius: Radius.md)
-                                .strokeBorder(Color.dianeBorder, lineWidth: 1))
-                    )
-                }
-                .buttonStyle(.plain)
-                .transition(.move(edge: .leading).combined(with: .opacity))
-            }
+    // MARK: - Bottom bar
 
-            if step < totalSteps - 1 {
+    private var canContinue: Bool { !(step == 2 && selectedTopics.isEmpty) }
+
+    private var primaryTitle: String {
+        switch step {
+        case 2:  return selectedTopics.isEmpty ? "Continue" : "Continue (\(selectedTopics.count))"
+        case 4:  return scheduleChoice == .now ? "Begin Now" : "Pick a Date"
+        case 5:  return "Schedule Session"
+        default: return "Continue"
+        }
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: Spacing.sm) {
+            if let error = vm.errorMessage {
+                DianeErrorBanner(message: error)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+            HStack(spacing: Spacing.sm) {
+                if step > 0 {
+                    DianeSecondaryButton(title: "Back") { go(to: step - 1) }
+                        .frame(width: 112)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                }
+                // Step 1 advances by tapping a category, so it has no Continue button.
                 if step != 1 {
-                    let canContinue = !(step == 2 && selectedTopics.isEmpty)
-                    if step == 4 && scheduleChoice == .now {
-                        Button {
+                    DianePrimaryButton(primaryTitle, isLoading: vm.isLoading) {
+                        switch step {
+                        case 4 where scheduleChoice == .now:
                             Task { await createSession(scheduled: false) }
-                        } label: {
-                            ZStack {
-                                if vm.isLoading {
-                                    ProgressView().tint(.white)
-                                } else {
-                                    HStack(spacing: Spacing.xs) {
-                                        Image(systemName: "bolt.fill")
-                                            .font(.system(size: 11, weight: .bold))
-                                        Text("Begin Now")
-                                            .font(.dianeLabel)
-                                    }
-                                    .foregroundStyle(.white)
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Spacing.sm)
-                            .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
-                            .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(vm.isLoading)
-                    } else {
-                        Button {
-                            withAnimation(Motion.smooth) { step += 1 }
-                        } label: {
-                            HStack(spacing: Spacing.xs) {
-                                Text(step == 4 ? "Pick a Date" : "Continue")
-                                    .font(.dianeLabel)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 11, weight: .semibold))
-                            }
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Spacing.sm)
-                            .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
-                            .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!canContinue)
-                        .opacity(canContinue ? 1 : 0.5)
-                    }
-                }
-            } else {
-                Button {
-                    Task { await createSession(scheduled: true) }
-                } label: {
-                    ZStack {
-                        if vm.isLoading {
-                            ProgressView().tint(.white)
-                        } else {
-                            HStack(spacing: Spacing.xs) {
-                                Image(systemName: "calendar.badge.checkmark")
-                                    .font(.system(size: 11, weight: .bold))
-                                Text("Schedule Session")
-                                    .font(.dianeLabel)
-                            }
-                            .foregroundStyle(.white)
+                        case 5:
+                            Task { await createSession(scheduled: true) }
+                        default:
+                            go(to: step + 1)
                         }
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Spacing.sm)
-                    .background(
-                        LinearGradient(
-                            colors: [Color(hex: "C98A1A"), Color(hex: "E0A830")],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        ),
-                        in: RoundedRectangle(cornerRadius: Radius.md)
-                    )
-                    .shadow(color: Color(hex: "C98A1A").opacity(0.30), radius: 8, y: 3)
+                    .disabled(!canContinue)
                 }
-                .buttonStyle(.plain)
-                .disabled(vm.isLoading)
             }
         }
-        .padding(.horizontal, Spacing.lg)
-        .padding(.bottom, Spacing.lg)
-        .animation(Motion.smooth, value: step)
+        .padding(.horizontal, Layout.screenMargin)
+        .padding(.top, Spacing.md)
+        .padding(.bottom, Spacing.md)
+        .frame(maxWidth: .infinity)
+        .background(
+            Rectangle()
+                .fill(DianeMaterial.bar)
+                .ignoresSafeArea(edges: .bottom)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
+                }
+        )
+        .dianeAnimation(Motion.smooth, value: step)
+        .dianeAnimation(Motion.default, value: vm.errorMessage)
     }
 
     // MARK: - Create session helper
+
     private func createSession(scheduled: Bool) async {
         let modeStr: String
         switch sessionMode {
@@ -2069,29 +2111,26 @@ struct NewSessionSheet: View {
     }
 
     // MARK: - Shared step header
-    @ViewBuilder
+
     private func stepHeader(icon: String, iconColor: Color, title: String, subtitle: String) -> some View {
         VStack(spacing: Spacing.sm) {
-            ZStack {
-                Circle()
-                    .fill(iconColor.opacity(0.12))
-                    .frame(width: 48, height: 48)
-                Image(systemName: icon)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(iconColor)
-            }
-            VStack(spacing: 3) {
-                Text(title)
-                    .font(.dianeSubhead)
-                    .foregroundStyle(Color.dianeTextPrimary)
-                    .multilineTextAlignment(.center)
-                Text(subtitle)
-                    .font(.dianeBodySmall)
-                    .foregroundStyle(Color.dianeTextSecondary)
-                    .multilineTextAlignment(.center)
-            }
+            Image(systemName: icon)
+                .font(.dianeSubhead.weight(.semibold))
+                .foregroundStyle(iconColor)
+                .frame(width: 52, height: 52)
+                .background(iconColor.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.dianeHeadline)
+                .foregroundStyle(Color.dianeTextPrimary)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(subtitle)
+                .font(.dianeBody)
+                .foregroundStyle(Color.dianeTextSecondary)
+                .multilineTextAlignment(.center)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, Spacing.sm)
     }
 }
-
-

@@ -14,6 +14,7 @@ struct DianeAvatar: View {
             .scaledToFit()
             .frame(width: size, height: size)
             .clipShape(Circle())
+            .accessibilityHidden(true)
     }
 }
 
@@ -81,7 +82,7 @@ private func styledString(_ raw: String, baseColor: Color) -> AttributedString {
             // bold segment
             let boldContent = String(remaining[boldStart.upperBound..<boldEnd.lowerBound])
             var boldAttr = AttributedString(boldContent)
-            boldAttr.font = .system(size: 15, weight: .semibold)
+            boldAttr.font = .dianeBody.weight(.semibold)
             result += boldAttr
             remaining = remaining[boldEnd.upperBound...]
         }
@@ -92,7 +93,7 @@ private func styledString(_ raw: String, baseColor: Color) -> AttributedString {
             if !before.isEmpty { result += AttributedString(before) }
             let iContent = String(remaining[iStart.upperBound..<iEnd.lowerBound])
             var iAttr = AttributedString(iContent)
-            iAttr.font = .system(size: 15, weight: .regular).italic()
+            iAttr.font = .dianeBody.italic()
             result += iAttr
             remaining = remaining[iEnd.upperBound...]
         } else {
@@ -148,6 +149,7 @@ struct StreamingText: View {
 
     @State private var displayed = ""
     @State private var done = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -164,6 +166,12 @@ struct StreamingText: View {
             }
         }
         .onAppear {
+            if reduceMotion {
+                displayed = full
+                done = true
+                onDone()
+                return
+            }
             Task {
                 for char in full {
                     guard !Task.isCancelled else { break }
@@ -204,9 +212,9 @@ struct ChatBubble: View {
     }
 
     private var timeLabel: String {
-        let f = DateFormatter()
-        f.dateFormat = Calendar.current.isDateInToday(message.timestamp) ? "h:mm a" : "MMM d, h:mm a"
-        return f.string(from: message.timestamp)
+        let time = message.timestamp.formatted(date: .omitted, time: .shortened)
+        if Calendar.current.isDateInToday(message.timestamp) { return time }
+        return message.timestamp.formatted(.dateTime.month(.abbreviated).day()) + ", " + time
     }
 
     var body: some View {
@@ -217,7 +225,7 @@ struct ChatBubble: View {
                 DianeAvatar(size: 28)
             }
 
-            VStack(alignment: isUser ? .trailing : .leading, spacing: 3) {
+            VStack(alignment: isUser ? .trailing : .leading, spacing: Spacing.xs) {
                 Group {
                     if !isUser && message.isStreaming {
                         StreamingText(
@@ -230,7 +238,7 @@ struct ChatBubble: View {
                     } else {
                         Text(message.content)
                             .font(.dianeBody)
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(Color.dianeOnPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -245,17 +253,20 @@ struct ChatBubble: View {
                 .overlay(
                     Group {
                         if !isUser {
-                            dianeShape.strokeBorder(Color.dianeBorder.opacity(0.5), lineWidth: 1)
+                            dianeShape.strokeBorder(Color.dianeBorderSubtle, lineWidth: 1)
                         }
                     }
                 )
                 .shadow(color: isUser ? Color.dianePrimary.opacity(0.20) : Color.black.opacity(0.04),
                         radius: 6, y: 2)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(isUser ? "You" : "Wayfinder"): \(message.content)")
 
                 Text(timeLabel)
-                    .font(.system(size: 10, weight: .regular))
-                    .foregroundStyle(Color.dianeTextSecondary.opacity(0.6))
-                    .padding(.horizontal, 4)
+                    .font(.dianeCaption)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .padding(.horizontal, Spacing.xs)
+                    .accessibilityHidden(true)
             }
 
             if !isUser {
@@ -279,6 +290,7 @@ struct ChatBubble: View {
 // ─────────────────────────────────────────────
 struct TypingIndicator: View {
     @State private var animating = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: Spacing.sm) {
@@ -288,9 +300,10 @@ struct TypingIndicator: View {
                     Circle()
                         .fill(Color.dianeTextPlaceholder)
                         .frame(width: 6, height: 6)
-                        .scaleEffect(animating ? 1.0 : 0.5)
-                        .opacity(animating ? 1.0 : 0.3)
+                        .scaleEffect(animating && !reduceMotion ? 1.0 : 0.75)
+                        .opacity(animating && !reduceMotion ? 1.0 : 0.6)
                         .animation(
+                            reduceMotion ? nil :
                             Motion.default
                                 .repeatForever(autoreverses: true)
                                 .delay(Double(i) * 0.16),
@@ -303,10 +316,12 @@ struct TypingIndicator: View {
             .background(Color.dianeSurface, in: UnevenRoundedRectangle(topLeadingRadius: Radius.xs, bottomLeadingRadius: Radius.lg, bottomTrailingRadius: Radius.lg, topTrailingRadius: Radius.lg))
             .overlay(
                 UnevenRoundedRectangle(topLeadingRadius: Radius.xs, bottomLeadingRadius: Radius.lg, bottomTrailingRadius: Radius.lg, topTrailingRadius: Radius.lg)
-                    .strokeBorder(Color.dianeBorder.opacity(0.5), lineWidth: 1)
+                    .strokeBorder(Color.dianeBorderSubtle, lineWidth: 1)
             )
             Spacer(minLength: 64)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Wayfinder is typing")
         .onAppear { animating = true }
     }
 }
@@ -324,32 +339,36 @@ struct InputBar: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: Spacing.sm) {
             // Text field — starts single-line, grows up to ~5 lines
-            TextField("Message Wayfinder…", text: $text, axis: .vertical)
+            TextField("", text: $text, prompt: Text("Message Wayfinder…").foregroundColor(Color.dianeTextPlaceholder), axis: .vertical)
                 .font(.dianeBody)
                 .foregroundStyle(Color.dianeTextPrimary)
                 .lineLimit(1...5)
                 .focused(isFocused)
-                .padding(.horizontal, Spacing.sm)
-                .padding(.vertical, 11)
+                .tint(Color.dianePrimary)
+                .padding(.horizontal, Spacing.lg)
+                .padding(.vertical, Spacing.md)
+                .frame(minHeight: Layout.minTapTarget)
                 .background(
-                    RoundedRectangle(cornerRadius: Radius.xl)
+                    RoundedRectangle.diane(Radius.xl)
                         .fill(Color.dianeSurface)
                         .overlay(
-                            RoundedRectangle(cornerRadius: Radius.xl)
+                            RoundedRectangle.diane(Radius.xl)
                                 .strokeBorder(
-                                    isFocused.wrappedValue ? Color.dianePrimary.opacity(0.5) : Color.dianeBorder,
-                                    lineWidth: 1
+                                    isFocused.wrappedValue ? Color.dianePrimary : Color.dianeBorder,
+                                    lineWidth: isFocused.wrappedValue ? 2 : 1
                                 )
                         )
                 )
-                .animation(Motion.default, value: isFocused.wrappedValue)
+                .contentShape(RoundedRectangle.diane(Radius.xl))
+                .onTapGesture { isFocused.wrappedValue = true }
+                .dianeAnimation(Motion.default, value: isFocused.wrappedValue)
 
             // Send button — 40pt circle, bottom-aligned with field
             Button(action: onSend) {
                 Image(systemName: "arrow.up")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
+                    .font(.dianeBody.weight(.bold))
+                    .foregroundStyle(Color.dianeOnPrimary)
+                    .frame(width: Layout.minTapTarget, height: Layout.minTapTarget)
                     .background(
                         canSend
                             ? AnyShapeStyle(LinearGradient.dianePrimary)
@@ -357,9 +376,10 @@ struct InputBar: View {
                     )
                     .clipShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DianePressStyle(pressedScale: 0.92))
             .disabled(!canSend)
-            .animation(Motion.default, value: canSend)
+            .dianeAnimation(Motion.default, value: canSend)
+            .accessibilityLabel("Send")
         }
     }
 }

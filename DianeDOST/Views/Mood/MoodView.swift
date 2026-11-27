@@ -11,12 +11,12 @@ private struct MoodMeta {
 
 private func moodMeta(for score: Int) -> MoodMeta {
     switch score {
-    case 1...2:  return .init(emoji: "😢", label: "Very Low",  color: Color(hex: "E5534B"))
-    case 3...4:  return .init(emoji: "😔", label: "Low",       color: Color(hex: "C98A1A"))
-    case 5...6:  return .init(emoji: "😐", label: "Neutral",   color: Color(hex: "3A7FC1"))
-    case 7...8:  return .init(emoji: "🙂", label: "Good",      color: Color(hex: "3DAD78"))
-    case 9...10: return .init(emoji: "😄", label: "Great",     color: Color(hex: "3DAD78"))
-    default:     return .init(emoji: "😐", label: "Neutral",   color: Color(hex: "3A7FC1"))
+    case 1...2:  return .init(emoji: "😢", label: "Very Low",  color: Color.dianeError)
+    case 3...4:  return .init(emoji: "😔", label: "Low",       color: Color.dianeWarning)
+    case 5...6:  return .init(emoji: "😐", label: "Neutral",   color: Color.dianeInfo)
+    case 7...8:  return .init(emoji: "🙂", label: "Good",      color: Color.dianeSuccess)
+    case 9...10: return .init(emoji: "😄", label: "Great",     color: Color.dianeSuccess)
+    default:     return .init(emoji: "😐", label: "Neutral",   color: Color.dianeInfo)
     }
 }
 
@@ -37,7 +37,21 @@ struct MoodView: View {
 
                         // ── Hero mood card ─────────────────────────────
                         MoodHeroCard(trend: vm.trend, onLog: { showLogSheet = true })
-                            .padding(.horizontal, Spacing.lg)
+                            .padding(.horizontal, Layout.screenMargin)
+                            .redacted(reason: vm.hasLoaded ? [] : .placeholder)
+
+                        // ── Offline ────────────────────────────────────
+                        if vm.hasLoaded && vm.fetchFailed && vm.history.isEmpty {
+                            DianeStateView(
+                                icon: "wifi.exclamationmark",
+                                tint: Color.dianeWarning,
+                                title: "Can't load your mood history",
+                                message: "We couldn't reach the server. Check your connection and try again.",
+                                actionTitle: "Try again",
+                                actionIcon: "arrow.clockwise"
+                            ) { Task { await vm.fetchHistory() } }
+                            .padding(.top, Spacing.lg)
+                        }
 
                         // ── Chart ──────────────────────────────────────
                         if vm.history.count > 1 {
@@ -55,32 +69,27 @@ struct MoodView: View {
                     .padding(.top, Spacing.md)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .refreshable { await vm.fetchHistory() }
 
                 // ── FAB ────────────────────────────────────────────────
                 Button { showLogSheet = true } label: {
-                    HStack(spacing: Spacing.sm) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 14, weight: .bold))
-                        Text("Log Mood")
-                            .font(.dianeLabel)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, Spacing.xl)
-                    .padding(.vertical, Spacing.md)
-                    .background(LinearGradient.dianePrimary, in: Capsule())
-                    .shadow(color: Color.dianePrimary.opacity(0.40), radius: 14, y: 5)
+                    Label("Log Mood", systemImage: "plus")
+                        .font(.dianeLabel)
+                        .foregroundStyle(Color.dianeOnPrimary)
+                        .padding(.horizontal, Spacing.xl)
+                        .frame(minHeight: 52)
+                        .background(LinearGradient.dianePrimary, in: Capsule())
+                        .dianeElevation(Elevation.action)
+                        .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DianePressStyle())
                 .padding(.bottom, Spacing.xl)
-
-                if vm.isLoading && vm.history.isEmpty {
-                    ProgressView().tint(Color.dianeSecondary)
-                }
             }
             .navigationBarHidden(true)
             .safeAreaInset(edge: .top, spacing: 0) { DianeTopBar(title: "Mood") }
             .sheet(isPresented: $showLogSheet) {
                 LogMoodSheet(vm: vm)
+                    .presentationCornerRadius(Radius.xl)
             }
         }
         .task { await vm.fetchHistory() }
@@ -93,6 +102,8 @@ private struct MoodHeroCard: View {
     let trend: MoodTrend?
     let onLog: () -> Void
 
+    @ScaledMetric(relativeTo: .largeTitle) private var heroEmoji: CGFloat = 56
+    @ScaledMetric(relativeTo: .body) private var ringSize: CGFloat = 104
     private var avg: Double { trend?.average ?? 0 }
     private var meta: MoodMeta { moodMeta(for: Int(avg.rounded())) }
     private var trimValue: CGFloat { min(max(avg / 10.0, 0), 1) }
@@ -105,7 +116,7 @@ private struct MoodHeroCard: View {
 
                 VStack(alignment: .leading, spacing: Spacing.sm) {
                     Text(trend != nil ? meta.emoji : "✨")
-                        .font(.system(size: 56))
+                        .font(.system(size: heroEmoji))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(trend?.average != nil ? meta.label : "No data yet")
@@ -126,18 +137,19 @@ private struct MoodHeroCard: View {
                         .trim(from: 0, to: trimValue)
                         .stroke(meta.color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                        .animation(Motion.smooth, value: avg)
+                        .dianeAnimation(Motion.smooth, value: avg)
 
                     VStack(spacing: 0) {
                         Text(trend?.average != nil ? String(format: "%.1f", avg) : "–")
-                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .font(.dianeSubhead.weight(.bold))
                             .foregroundStyle(meta.color)
                         Text("/ 10")
-                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .font(.dianeCaption.weight(.medium))
                             .foregroundStyle(Color.dianeTextSecondary)
                     }
                 }
-                .frame(width: 104, height: 104)
+                .frame(width: ringSize, height: ringSize)
+                .accessibilityHidden(true)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(trend?.average != nil
@@ -161,7 +173,7 @@ private struct MoodHeroCard: View {
     private func statCell(label: String, value: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .font(.dianeSubhead.weight(.bold))
                 .foregroundStyle(Color.dianeTextPrimary)
             Text(label)
                 .font(.dianeCaption)
@@ -189,6 +201,12 @@ private struct MoodChartCard: View {
         Array(history.prefix(range).reversed())
     }
 
+    private var chartSummary: String {
+        let scores = chartData.map(\.score)
+        guard let lo = scores.min(), let hi = scores.max(), let last = scores.last else { return "No data" }
+        return "\(scores.count) logs. Lowest \(lo), highest \(hi), latest \(last) out of 10."
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
 
@@ -203,31 +221,11 @@ private struct MoodChartCard: View {
                         .foregroundStyle(Color.dianeTextSecondary)
                 }
                 Spacer()
-                // Range selector
-                HStack(spacing: 4) {
-                    ForEach(ranges, id: \.self) { r in
-                        Button { withAnimation(Motion.smooth) { range = r } } label: {
-                            Text("\(r)d")
-                                .font(.dianeCaption)
-                                .foregroundStyle(range == r ? .white : Color.dianeTextSecondary)
-                                .padding(.horizontal, Spacing.sm)
-                                .padding(.vertical, 4)
-                                .background(
-                                    range == r
-                                        ? AnyShapeStyle(LinearGradient.dianePrimary)
-                                        : AnyShapeStyle(Color.dianeSurface),
-                                    in: Capsule()
-                                )
-                                .overlay(
-                                    Capsule().strokeBorder(
-                                        range == r ? Color.clear : Color.dianeBorder,
-                                        lineWidth: 1
-                                    )
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
+                Picker("Range", selection: $range) {
+                    ForEach(ranges, id: \.self) { Text("\($0)d").tag($0) }
                 }
+                .pickerStyle(.segmented)
+                .frame(width: 150)
             }
 
             // Chart
@@ -263,7 +261,7 @@ private struct MoodChartCard: View {
                         if let v = val.as(Int.self) {
                             Text("\(v)")
                                 .font(.dianeCaption)
-                                .foregroundStyle(Color.dianeTextPlaceholder)
+                                .foregroundStyle(Color.dianeTextSecondary)
                         }
                     }
                 }
@@ -272,20 +270,16 @@ private struct MoodChartCard: View {
                 AxisMarks(values: .stride(by: .day, count: range > 14 ? 7 : 3)) { _ in
                     AxisValueLabel(format: .dateTime.month(.abbreviated).day())
                         .font(.dianeCaption)
-                        .foregroundStyle(Color.dianeTextPlaceholder)
+                        .foregroundStyle(Color.dianeTextSecondary)
                 }
             }
-            .frame(height: 140)
-            .animation(Motion.smooth, value: range)
+            .frame(height: 160)
+            .dianeAnimation(Motion.smooth, value: range)
+            .accessibilityLabel("Mood trend chart")
+            .accessibilityValue(chartSummary)
         }
         .padding(Spacing.lg)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .fill(Color.dianeSurface)
-                .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                    .strokeBorder(Color.dianeBorder, lineWidth: 1))
-        )
-        .dianeElevation(Elevation.low)
+        .dianeCardStyle()
     }
 }
 
@@ -307,8 +301,7 @@ private struct MoodHistorySection: View {
         let cal = Calendar.current
         if cal.isDateInToday(date)     { return "Today" }
         if cal.isDateInYesterday(date) { return "Yesterday" }
-        let f = DateFormatter(); f.dateFormat = "EEEE, MMM d"
-        return f.string(from: date)
+        return date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
     }
 
     var body: some View {
@@ -322,7 +315,7 @@ private struct MoodHistorySection: View {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
                     // Day header
                     Text(dayLabel(group.key))
-                        .font(.dianeCaption)
+                        .font(.dianeLabel)
                         .foregroundStyle(Color.dianeTextSecondary)
                         .textCase(.uppercase)
                         .tracking(0.8)
@@ -342,12 +335,12 @@ private struct MoodHistorySection: View {
 
 struct MoodLogRow: View {
     let log: MoodLog
+    @ScaledMetric(relativeTo: .title2) private var rowEmoji: CGFloat = 24
 
     private var meta: MoodMeta { moodMeta(for: log.score) }
 
     private var timeString: String {
-        let f = DateFormatter(); f.dateFormat = "h:mm a"
-        return f.string(from: log.loggedAt)
+        log.loggedAt.formatted(date: .omitted, time: .shortened)
     }
 
     var body: some View {
@@ -355,11 +348,11 @@ struct MoodLogRow: View {
 
             // Emoji badge
             ZStack {
-                RoundedRectangle(cornerRadius: Radius.sm)
+                RoundedRectangle.diane(Radius.sm)
                     .fill(meta.color.opacity(0.12))
                     .frame(width: 46, height: 46)
                 Text(meta.emoji)
-                    .font(.system(size: 24))
+                    .font(.system(size: rowEmoji))
             }
 
             // Content
@@ -384,7 +377,7 @@ struct MoodLogRow: View {
                     HStack(spacing: 4) {
                         ForEach(log.tags.prefix(3), id: \.self) { tag in
                             Text(tag)
-                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .font(.dianeCaption.weight(.medium))
                                 .foregroundStyle(Color.dianePrimary)
                                 .padding(.horizontal, Spacing.xs)
                                 .padding(.vertical, 2)
@@ -398,22 +391,17 @@ struct MoodLogRow: View {
 
             Text(timeString)
                 .font(.dianeCaption)
-                .foregroundStyle(Color.dianeTextPlaceholder)
+                .foregroundStyle(Color.dianeTextSecondary)
         }
         .padding(Spacing.md)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
-                .fill(Color.dianeSurface)
-                .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                    .strokeBorder(Color.dianeBorder, lineWidth: 1))
-        )
-        .dianeElevation(Elevation.low)
+        .dianeCardStyle()
     }
 }
 
 // MARK: - Log Mood Sheet
 
 struct LogMoodSheet: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var sheetEmoji: CGFloat = 64
     @ObservedObject var vm: MoodViewModel
     var initialScore: Int = 5
     @Environment(\.dismiss) var dismiss
@@ -441,15 +429,15 @@ struct LogMoodSheet: View {
                         // ── Emoji + label hero ─────────────────────────
                         VStack(spacing: Spacing.sm) {
                             Text(meta.emoji)
-                                .font(.system(size: 64))
+                                .font(.system(size: sheetEmoji))
                                 .contentTransition(.symbolEffect(.replace))
-                                .animation(Motion.bounce, value: score)
+                                .dianeAnimation(Motion.bounce, value: score)
 
                             Text(meta.label)
                                 .font(.dianeHeadline)
                                 .foregroundStyle(meta.color)
                                 .contentTransition(.numericText())
-                                .animation(Motion.smooth, value: score)
+                                .dianeAnimation(Motion.smooth, value: score)
 
                             Text("Score: \(score) / 10")
                                 .font(.dianeCaption)
@@ -464,14 +452,15 @@ struct LogMoodSheet: View {
                                 withAnimation(Motion.bounce) { if score > 1 { score -= 1 } }
                             } label: {
                                 Image(systemName: "minus")
-                                    .font(.system(size: 18, weight: .bold))
+                                    .font(.dianeSubhead.weight(.bold))
                                     .foregroundStyle(score > 1 ? Color.dianeTextPrimary : Color.dianeTextDisabled)
                                     .frame(width: 44, height: 44)
-                                    .background(Color.dianeSurface, in: RoundedRectangle(cornerRadius: Radius.sm))
-                                    .overlay(RoundedRectangle(cornerRadius: Radius.sm)
+                                    .background(Color.dianeSurface, in: RoundedRectangle.diane(Radius.sm))
+                                    .overlay(RoundedRectangle.diane(Radius.sm)
                                         .strokeBorder(Color.dianeBorder, lineWidth: 1))
+                                    .frame(minWidth: Layout.minTapTarget, minHeight: Layout.minTapTarget)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(DianePressStyle())
                             .disabled(score <= 1)
 
                             // Score dots
@@ -480,7 +469,7 @@ struct LogMoodSheet: View {
                                     Circle()
                                         .fill(i <= score ? meta.color : Color.dianeBorder)
                                         .frame(width: i == score ? 10 : 7, height: i == score ? 10 : 7)
-                                        .animation(Motion.smooth, value: score)
+                                        .dianeAnimation(Motion.smooth, value: score)
                                 }
                             }
 
@@ -488,17 +477,28 @@ struct LogMoodSheet: View {
                                 withAnimation(Motion.bounce) { if score < 10 { score += 1 } }
                             } label: {
                                 Image(systemName: "plus")
-                                    .font(.system(size: 18, weight: .bold))
+                                    .font(.dianeSubhead.weight(.bold))
                                     .foregroundStyle(score < 10 ? Color.dianeTextPrimary : Color.dianeTextDisabled)
                                     .frame(width: 44, height: 44)
-                                    .background(Color.dianeSurface, in: RoundedRectangle(cornerRadius: Radius.sm))
-                                    .overlay(RoundedRectangle(cornerRadius: Radius.sm)
+                                    .background(Color.dianeSurface, in: RoundedRectangle.diane(Radius.sm))
+                                    .overlay(RoundedRectangle.diane(Radius.sm)
                                         .strokeBorder(Color.dianeBorder, lineWidth: 1))
+                                    .frame(minWidth: Layout.minTapTarget, minHeight: Layout.minTapTarget)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(DianePressStyle())
                             .disabled(score >= 10)
                         }
                         .padding(.horizontal, Spacing.lg)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Mood score")
+                        .accessibilityValue("\(score) out of 10, \(meta.label)")
+                        .accessibilityAdjustableAction { direction in
+                            switch direction {
+                            case .increment: if score < 10 { score += 1 }
+                            case .decrement: if score > 1 { score -= 1 }
+                            @unknown default: break
+                            }
+                        }
 
                         // ── Tags ───────────────────────────────────────
                         VStack(alignment: .leading, spacing: Spacing.sm) {
@@ -525,32 +525,32 @@ struct LogMoodSheet: View {
                                             else { tags.append(tag) }
                                         }
                                     } label: {
-                                        HStack(spacing: 5) {
+                                        HStack(spacing: Spacing.xs) {
                                             Text(emoji)
-                                                .font(.system(size: 14))
+                                                .font(.dianeBodySmall)
+                                                .accessibilityHidden(true)
                                             Text(tag)
                                                 .font(.dianeCaption)
                                                 .lineLimit(1)
                                         }
-                                        .foregroundStyle(selected ? .white : Color.dianeTextSecondary)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, Spacing.sm)
+                                        .foregroundStyle(selected ? Color.dianeTextPrimary : Color.dianeTextSecondary)
+                                        .frame(maxWidth: .infinity, minHeight: Layout.minTapTarget)
                                         .background(
-                                            selected
-                                                ? AnyShapeStyle(meta.color)
-                                                : AnyShapeStyle(Color.dianeSurface),
-                                            in: RoundedRectangle(cornerRadius: Radius.sm)
+                                            selected ? meta.color.opacity(0.16) : Color.dianeSurface,
+                                            in: RoundedRectangle.diane(Radius.sm)
                                         )
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: Radius.sm)
+                                            RoundedRectangle.diane(Radius.sm)
                                                 .strokeBorder(
-                                                    selected ? Color.clear : Color.dianeBorder,
-                                                    lineWidth: 1
+                                                    selected ? meta.color : Color.dianeBorder,
+                                                    lineWidth: selected ? 2 : 1
                                                 )
                                         )
+                                        .contentShape(RoundedRectangle.diane(Radius.sm))
                                     }
-                                    .buttonStyle(.plain)
-                                    .animation(Motion.smooth, value: selected)
+                                    .buttonStyle(DianePressStyle())
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
+                                    .dianeAnimation(Motion.smooth, value: selected)
                                 }
                             }
                             .padding(.horizontal, Spacing.lg)
@@ -567,12 +567,14 @@ struct LogMoodSheet: View {
                                 if note.isEmpty {
                                     Text("What's on your mind? (optional)")
                                         .font(.dianeBody)
-                                        .foregroundStyle(Color.dianeTextPlaceholder)
+                                        .foregroundStyle(Color.dianeTextSecondary)
                                         .padding(.horizontal, 5)
                                         .padding(.vertical, 8)
                                         .allowsHitTesting(false)
                                 }
                                 TextEditor(text: $note)
+                                    .accessibilityLabel("Note")
+                                    .tint(Color.dianePrimary)
                                     .font(.dianeBody)
                                     .foregroundStyle(Color.dianeTextPrimary)
                                     .scrollContentBackground(.hidden)
@@ -580,12 +582,7 @@ struct LogMoodSheet: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(Spacing.md)
-                            .background(
-                                RoundedRectangle(cornerRadius: Radius.md)
-                                    .fill(Color.dianeSurface)
-                                    .overlay(RoundedRectangle(cornerRadius: Radius.md)
-                                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
-                            )
+                            .dianeCardStyle(radius: Radius.md, elevation: Elevation.low)
                             .padding(.horizontal, Spacing.lg)
                         }
 
@@ -610,6 +607,7 @@ struct LogMoodSheet: View {
             .onAppear { score = initialScore }
             .navigationTitle("How are you feeling?")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

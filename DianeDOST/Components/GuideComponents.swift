@@ -4,31 +4,37 @@ import SwiftUI
 
 struct CrisisBanner: View {
     var body: some View {
-        HStack(spacing: Spacing.sm) {
+        HStack(spacing: Spacing.md) {
             Image(systemName: "cross.case.fill")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.dianeBody.weight(.semibold))
                 .foregroundStyle(.white)
-            VStack(alignment: .leading, spacing: 2) {
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text("Crisis Support Active")
                     .font(.dianeLabel)
                     .foregroundStyle(.white)
                 Text("If you're in immediate danger, call emergency services now.")
                     .font(.dianeCaption)
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            Spacer(minLength: Spacing.sm)
             Link(destination: URL(string: "tel://988")!) {
                 Text("Call 988")
                     .font(.dianeLabel)
-                    .foregroundStyle(Color(hex: "E5534B"))
-                    .padding(.horizontal, Spacing.sm)
-                    .padding(.vertical, Spacing.xs)
+                    .foregroundStyle(Color.dianeCrisis)
+                    .padding(.horizontal, Spacing.md)
+                    .frame(minHeight: Layout.minTapTarget)
                     .background(.white, in: Capsule())
+                    .contentShape(Capsule())
             }
+            .accessibilityLabel("Call 988 crisis line")
         }
-        .padding(Spacing.md)
-        .background(Color(hex: "E5534B"), in: RoundedRectangle(cornerRadius: Radius.md))
-        .shadow(color: Color(hex: "E5534B").opacity(0.35), radius: 10, y: 3)
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, Spacing.sm)
+        .background(Color.dianeCrisis, in: RoundedRectangle.diane(Radius.md))
+        .shadow(color: Color.dianeCrisis.opacity(0.35), radius: 10, y: 3)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -40,47 +46,50 @@ struct GuideCard: View {
 
     var body: some View {
         Button(action: onExpand) {
-            HStack(spacing: Spacing.sm) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: Radius.xs)
-                        .fill(Color(hex: "3DAD78").opacity(0.12))
-                        .frame(width: 36, height: 36)
-                    Image(systemName: "leaf.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color(hex: "3DAD78"))
-                }
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: Spacing.md) {
+                Image(systemName: "leaf.fill")
+                    .font(.dianeBody.weight(.semibold))
+                    .foregroundStyle(Color.dianeSuccess)
+                    .frame(width: 36, height: 36)
+                    .background(Color.dianeSuccess.opacity(0.12), in: RoundedRectangle.diane(Radius.sm))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Spacing.xs / 2) {
                     HStack(spacing: Spacing.xs) {
                         Text("TECHNIQUE")
-                            .font(.system(size: 8, weight: .bold, design: .rounded))
+                            .font(.dianeCaption.weight(.bold))
                             .tracking(1)
-                            .foregroundStyle(Color(hex: "3DAD78"))
+                            .foregroundStyle(Color.dianeSuccess)
                         if let duration = guide.duration {
                             Text("· \(duration)")
-                                .font(.system(size: 8, weight: .medium, design: .rounded))
+                                .font(.dianeCaption)
                                 .foregroundStyle(Color.dianeTextSecondary)
                         }
                     }
                     Text(guide.title)
                         .font(.dianeLabel)
                         .foregroundStyle(Color.dianeTextPrimary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
-                Spacer()
+                Spacer(minLength: Spacing.sm)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.dianeTextPlaceholder)
+                    .font(.dianeCaption.weight(.semibold))
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, Spacing.md)
             .padding(.vertical, Spacing.sm)
+            .frame(minHeight: Layout.minTapTarget)
             .background(
-                RoundedRectangle(cornerRadius: Radius.md)
+                RoundedRectangle.diane(Radius.md)
                     .fill(Color.dianeSurface)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.md)
-                        .strokeBorder(Color(hex: "3DAD78").opacity(0.35), lineWidth: 1))
+                    .overlay(RoundedRectangle.diane(Radius.md)
+                        .strokeBorder(Color.dianeSuccess.opacity(0.35), lineWidth: 1))
             )
+            .contentShape(RoundedRectangle.diane(Radius.md))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DianePressStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens the technique guide")
     }
 }
 
@@ -99,30 +108,25 @@ struct GuideDetailSheet: View {
 
                         // Header
                         HStack(spacing: Spacing.md) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: Radius.md)
-                                    .fill(Color(hex: "3DAD78").opacity(0.12))
-                                    .frame(width: 52, height: 52)
-                                Image(systemName: "leaf.fill")
-                                    .font(.system(size: 22, weight: .semibold))
-                                    .foregroundStyle(Color(hex: "3DAD78"))
-                            }
+                            Image(systemName: "leaf.fill")
+                                .font(.dianeHeadline)
+                                .foregroundStyle(Color.dianeSuccess)
+                                .frame(width: 52, height: 52)
+                                .background(Color.dianeSuccess.opacity(0.12), in: RoundedRectangle.diane(Radius.md))
+                                .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: Spacing.xs) {
                                 Text(guide.technique.uppercased())
-                                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                                    .font(.dianeCaption.weight(.bold))
                                     .tracking(1.2)
-                                    .foregroundStyle(Color(hex: "3DAD78"))
+                                    .foregroundStyle(Color.dianeSuccess)
                                 Text(guide.title)
                                     .font(.dianeSubhead)
                                     .foregroundStyle(Color.dianeTextPrimary)
+                                    .accessibilityAddTraits(.isHeader)
                                 if let duration = guide.duration {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "clock")
-                                            .font(.system(size: 10))
-                                        Text(duration)
-                                            .font(.dianeCaption)
-                                    }
-                                    .foregroundStyle(Color.dianeTextSecondary)
+                                    Label(duration, systemImage: "clock")
+                                        .font(.dianeCaption)
+                                        .foregroundStyle(Color.dianeTextSecondary)
                                 }
                             }
                         }
@@ -131,17 +135,19 @@ struct GuideDetailSheet: View {
                         // Steps
                         VStack(alignment: .leading, spacing: Spacing.sm) {
                             Text("STEPS")
-                                .font(.system(size: 9, weight: .bold, design: .rounded))
+                                .font(.dianeCaption.weight(.bold))
                                 .tracking(1.2)
                                 .foregroundStyle(Color.dianeTextSecondary)
+                                .accessibilityAddTraits(.isHeader)
 
                             ForEach(Array(guide.steps.enumerated()), id: \.offset) { i, step in
                                 HStack(alignment: .top, spacing: Spacing.md) {
                                     Text("\(i + 1)")
-                                        .font(.dianeCaption)
+                                        .font(.dianeCaption.weight(.bold))
                                         .foregroundStyle(.white)
                                         .frame(width: 24, height: 24)
-                                        .background(Color(hex: "3DAD78"), in: Circle())
+                                        .background(Color.dianeSuccess, in: Circle())
+                                        .accessibilityHidden(true)
                                     Text(step)
                                         .font(.dianeBody)
                                         .foregroundStyle(Color.dianeTextPrimary)
@@ -151,24 +157,21 @@ struct GuideDetailSheet: View {
                                 .padding(Spacing.md)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(
-                                    RoundedRectangle(cornerRadius: Radius.md)
+                                    RoundedRectangle.diane(Radius.md)
                                         .fill(Color.dianeSurface)
-                                        .overlay(RoundedRectangle(cornerRadius: Radius.md)
-                                            .strokeBorder(Color.dianeBorder, lineWidth: 1))
+                                        .overlay(RoundedRectangle.diane(Radius.md)
+                                            .strokeBorder(Color.dianeBorderSubtle, lineWidth: 1))
                                 )
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel("Step \(i + 1): \(step)")
                             }
                         }
 
                         // Source
                         if let source = guide.source {
-                            HStack(spacing: Spacing.xs) {
-                                Image(systemName: "book.closed.fill")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(Color.dianeTextSecondary)
-                                Text("Based on \(source)")
-                                    .font(.dianeCaption)
-                                    .foregroundStyle(Color.dianeTextSecondary)
-                            }
+                            Label("Based on \(source)", systemImage: "book.closed.fill")
+                                .font(.dianeCaption)
+                                .foregroundStyle(Color.dianeTextSecondary)
                         }
 
                         Spacer().frame(height: Spacing.xxl)
@@ -187,5 +190,6 @@ struct GuideDetailSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationCornerRadius(Radius.xl)
     }
 }

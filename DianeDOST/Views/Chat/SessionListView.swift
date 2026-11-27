@@ -58,8 +58,18 @@ struct SessionListView: View {
                     Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
 
                     // ── Content ────────────────────────────────────────
-                    if vm.isLoading {
+                    if vm.isLoading || !vm.hasLoaded {
                         skeletonList
+                    } else if vm.fetchFailed && vm.sessions.isEmpty {
+                        DianeStateView(
+                            icon: "wifi.exclamationmark",
+                            tint: Color.dianeWarning,
+                            title: "Can't load your sessions",
+                            message: "We couldn't reach the server. Check your connection and try again.",
+                            actionTitle: "Try again",
+                            actionIcon: "arrow.clockwise"
+                        ) { Task { await vm.fetchSessions(status: selectedStatus) } }
+                        .frame(maxHeight: .infinity)
                     } else if filtered.isEmpty {
                         emptyState
                     } else {
@@ -85,19 +95,16 @@ struct SessionListView: View {
                 // ── FAB ────────────────────────────────────────────────
                 if !isEditing {
                     Button { showNewSession = true } label: {
-                        HStack(spacing: Spacing.sm) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 14, weight: .bold))
-                            Text("New Session")
-                                .font(.dianeLabel)
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, Spacing.xl)
-                        .padding(.vertical, Spacing.md)
-                        .background(LinearGradient.dianePrimary, in: Capsule())
-                        .shadow(color: Color.dianePrimary.opacity(0.40), radius: 14, y: 5)
+                        Label("New Session", systemImage: "plus")
+                            .font(.dianeLabel)
+                            .foregroundStyle(Color.dianeOnPrimary)
+                            .padding(.horizontal, Spacing.xl)
+                            .frame(minHeight: 52)
+                            .background(LinearGradient.dianePrimary, in: Capsule())
+                            .dianeElevation(Elevation.action)
+                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(DianePressStyle())
                     .padding(.bottom, Spacing.xl)
                     .transition(.scale.combined(with: .opacity))
                 }
@@ -108,8 +115,8 @@ struct SessionListView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(Motion.smooth, value: isEditing)
-            .animation(Motion.smooth, value: selectedIDs.isEmpty)
+            .dianeAnimation(Motion.smooth, value: isEditing)
+            .dianeAnimation(Motion.smooth, value: selectedIDs.isEmpty)
             .navigationBarHidden(true)
             .safeAreaInset(edge: .top, spacing: 0) {
                 DianeTopBar(title: "Sessions", trailingItem: AnyView(
@@ -121,9 +128,12 @@ struct SessionListView: View {
                     } label: {
                         Text(isEditing ? "Done" : "Select")
                             .font(.dianeLabel)
-                            .foregroundStyle(isEditing ? Color.dianeError : Color.dianeSecondary)
+                            .foregroundStyle(isEditing ? Color.dianeError : Color.dianePrimary)
+                            .padding(.horizontal, Spacing.sm)
+                            .frame(minHeight: Layout.minTapTarget)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(DianePressStyle(pressedScale: 1))
                 ))
             }
             .navigationDestination(for: Session.self) { ChatView(session: $0) }
@@ -179,31 +189,39 @@ struct SessionListView: View {
     private var searchBar: some View {
         HStack(spacing: Spacing.sm) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 14, weight: .medium))
+                .font(.dianeBodySmall.weight(.medium))
                 .foregroundStyle(Color.dianeTextSecondary)
-            TextField("Search sessions…", text: $searchText)
+            TextField("", text: $searchText,
+                      prompt: Text("Search sessions…").foregroundColor(Color.dianeTextPlaceholder))
                 .font(.dianeBody)
                 .foregroundStyle(Color.dianeTextPrimary)
+                .tint(Color.dianePrimary)
                 .autocorrectionDisabled()
+                .submitLabel(.search)
+                .accessibilityLabel("Search sessions")
             if !searchText.isEmpty {
                 Button { searchText = "" } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 14))
+                        .font(.dianeBody)
                         .foregroundStyle(Color.dianeTextSecondary)
+                        .frame(width: Layout.minTapTarget, height: Layout.minTapTarget)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DianePressStyle(pressedScale: 1))
+                .accessibilityLabel("Clear search")
                 .transition(.scale.combined(with: .opacity))
             }
         }
-        .padding(.horizontal, Spacing.md)
-        .padding(.vertical, Spacing.sm)
+        .padding(.leading, Spacing.md)
+        .padding(.trailing, searchText.isEmpty ? Spacing.md : 0)
+        .frame(minHeight: 48)
         .background(
-            RoundedRectangle(cornerRadius: Radius.md)
+            RoundedRectangle.diane(Radius.md)
                 .fill(Color.dianeSurface)
-                .overlay(RoundedRectangle(cornerRadius: Radius.md)
+                .overlay(RoundedRectangle.diane(Radius.md)
                     .strokeBorder(Color.dianeBorder, lineWidth: 1))
         )
-        .animation(Motion.smooth, value: searchText.isEmpty)
+        .dianeAnimation(Motion.smooth, value: searchText.isEmpty)
     }
 
     // MARK: - Filter row
@@ -229,28 +247,31 @@ struct SessionListView: View {
             withAnimation(Motion.smooth) { selectedStatus = filter.value }
             Task { await vm.fetchSessions(status: filter.value) }
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: Spacing.xs) {
                 Text(filter.label).font(.dianeLabel)
                 if count > 0 {
                     Text("\(count)")
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .font(.dianeCaption.weight(.bold))
                         .foregroundStyle(isActive ? Color.dianePrimary : Color.dianeTextSecondary)
-                        .padding(.horizontal, 5)
+                        .padding(.horizontal, Spacing.xs + 1)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(isActive ? .white : Color.dianeBorder))
+                        .background(Capsule().fill(isActive ? Color.white : Color.dianeBorderSubtle))
                 }
             }
-            .foregroundStyle(isActive ? .white : Color.dianeTextSecondary)
+            .foregroundStyle(isActive ? Color.dianeOnPrimary : Color.dianeTextSecondary)
             .padding(.horizontal, Spacing.md)
-            .padding(.vertical, Spacing.sm)
+            .frame(minHeight: 36)
             .background(
                 Capsule()
                     .fill(isActive ? AnyShapeStyle(LinearGradient.dianePrimary) : AnyShapeStyle(Color.dianeSurface))
                     .overlay(Capsule().strokeBorder(isActive ? Color.clear : Color.dianeBorder, lineWidth: 1))
             )
+            .frame(minHeight: Layout.minTapTarget)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .animation(Motion.default, value: isActive)
+        .buttonStyle(DianePressStyle())
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .dianeAnimation(Motion.default, value: isActive)
     }
 
     // MARK: - Select-all bar
@@ -264,14 +285,16 @@ struct SessionListView: View {
             } label: {
                 HStack(spacing: Spacing.sm) {
                     Image(systemName: allSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 18))
+                        .font(.dianeSubhead)
                         .foregroundStyle(allSelected ? Color.dianePrimary : Color.dianeTextSecondary)
                     Text(allSelected ? "Deselect All" : "Select All")
                         .font(.dianeLabel)
                         .foregroundStyle(Color.dianeTextSecondary)
                 }
+                .frame(minHeight: Layout.minTapTarget)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DianePressStyle(pressedScale: 1))
             Spacer()
             if !selectedIDs.isEmpty {
                 Text("\(selectedIDs.count) selected")
@@ -280,7 +303,6 @@ struct SessionListView: View {
             }
         }
         .padding(.horizontal, Spacing.lg)
-        .padding(.vertical, Spacing.sm)
         .background(Color.dianeSurface)
     }
 
@@ -293,11 +315,15 @@ struct SessionListView: View {
         HStack(spacing: Spacing.sm) {
             if isEditing {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22))
+                    .font(.dianeSubhead)
                     .foregroundStyle(isSelected ? Color.dianePrimary : Color.dianeTextSecondary)
-                    .animation(Motion.smooth, value: isSelected)
+                    .dianeAnimation(Motion.smooth, value: isSelected)
                     .padding(.leading, Spacing.lg)
+                    .frame(minHeight: Layout.minTapTarget)
+                    .contentShape(Rectangle())
                     .onTapGesture { toggleSelect(session.id) }
+                    .accessibilityLabel(isSelected ? "Selected" : "Not selected")
+                    .accessibilityAddTraits(.isButton)
             }
 
             Group {
@@ -344,7 +370,7 @@ struct SessionListView: View {
 
     private var bulkActionBar: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(Color.dianeBorder).frame(height: 1)
+            Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
             HStack(spacing: Spacing.md) {
                 bulkButton(label: "Archive", icon: "archivebox.fill",
                            color: Color.dianeTextSecondary, bg: Color.dianeSurface) {
@@ -357,7 +383,7 @@ struct SessionListView: View {
             }
             .padding(.horizontal, Spacing.lg)
             .padding(.vertical, Spacing.md)
-            .background(.ultraThinMaterial)
+            .background(DianeMaterial.floating)
         }
     }
 
@@ -365,17 +391,17 @@ struct SessionListView: View {
     private func bulkButton(label: String, icon: String, color: Color, bg: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Spacing.sm) {
-                Image(systemName: icon).font(.system(size: 15, weight: .medium))
+                Image(systemName: icon).font(.dianeBody.weight(.medium))
                 Text(label).font(.dianeLabel)
             }
             .foregroundStyle(color)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Spacing.md)
-            .background(bg, in: RoundedRectangle(cornerRadius: Radius.md))
-            .overlay(RoundedRectangle(cornerRadius: Radius.md)
-                .strokeBorder(color.opacity(0.25), lineWidth: 1))
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(bg, in: RoundedRectangle.diane(Radius.md))
+            .overlay(RoundedRectangle.diane(Radius.md)
+                .strokeBorder(color.opacity(0.30), lineWidth: 1))
+            .contentShape(RoundedRectangle.diane(Radius.md))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DianePressStyle())
     }
 
     // MARK: - Helpers
@@ -409,40 +435,16 @@ struct SessionListView: View {
     // MARK: - Empty state
 
     private var emptyState: some View {
-        VStack(spacing: Spacing.lg) {
-            Spacer()
-            ZStack {
-                Circle().fill(Color(hex: "EDE9FF")).frame(width: 80, height: 80)
-                Image(systemName: "bubble.left.and.bubble.right.fill")
-                    .font(.system(size: 32, weight: .medium))
-                    .foregroundStyle(Color(hex: "7B6CF0"))
-            }
-            VStack(spacing: Spacing.xs) {
-                Text(searchText.isEmpty ? "No sessions yet" : "No results found")
-                    .font(.dianeSubhead).foregroundStyle(Color.dianeTextPrimary)
-                Text(searchText.isEmpty
-                     ? "Start a conversation with Diane\nto begin your wellness journey"
-                     : "Try a different search term")
-                    .font(.dianeCaption).foregroundStyle(Color.dianeTextSecondary)
-                    .multilineTextAlignment(.center)
-            }
-            if searchText.isEmpty {
-                Button { showNewSession = true } label: {
-                    HStack(spacing: Spacing.xs) {
-                        Image(systemName: "plus").font(.system(size: 12, weight: .bold))
-                        Text("Start a Session").font(.dianeLabel)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, Spacing.xl)
-                    .padding(.vertical, Spacing.md)
-                    .background(LinearGradient.dianePrimary, in: Capsule())
-                    .shadow(color: Color.dianePrimary.opacity(0.30), radius: 10, y: 4)
-                }
-                .buttonStyle(.plain)
-            }
-            Spacer()
-        }
-        .padding(.horizontal, Spacing.lg)
+        DianeStateView(
+            icon: searchText.isEmpty ? "bubble.left.and.bubble.right.fill" : "magnifyingglass",
+            title: searchText.isEmpty ? "No sessions yet" : "No results found",
+            message: searchText.isEmpty
+                ? "Start a conversation with Diane to begin your wellness journey."
+                : "Try a different search term.",
+            actionTitle: searchText.isEmpty ? "Start a Session" : nil,
+            actionIcon: "plus"
+        ) { showNewSession = true }
+        .frame(maxHeight: .infinity)
     }
 }
 
@@ -461,13 +463,11 @@ struct SessionRowItem: View {
         let cal = Calendar.current
         let date = session.status == .scheduled ? (session.scheduledAt ?? session.startedAt) : session.startedAt
         if cal.isDateInToday(date) {
-            let f = DateFormatter(); f.dateFormat = "h:mm a"
-            return f.string(from: date)
+            return date.formatted(date: .omitted, time: .shortened)
         } else if cal.isDateInYesterday(date) {
             return "Yesterday"
         } else {
-            let f = DateFormatter(); f.dateFormat = "MMM d"
-            return f.string(from: date)
+            return date.formatted(.dateTime.month(.abbreviated).day())
         }
     }
 
@@ -501,7 +501,7 @@ struct SessionRowItem: View {
                             .fill(Color.dianePrimary.opacity(isSelected ? 0.45 : 0))
                             .overlay(
                                 Image(systemName: "checkmark")
-                                    .font(.system(size: 16, weight: .bold))
+                                    .font(.dianeBody.weight(.bold))
                                     .foregroundStyle(.white)
                                     .opacity(isSelected ? 1 : 0)
                             )
@@ -518,7 +518,7 @@ struct SessionRowItem: View {
                 }
             }
             .frame(width: 54, height: 54)
-            .animation(Motion.smooth, value: isSelected)
+            .dianeAnimation(Motion.smooth, value: isSelected)
             .padding(.leading, Spacing.lg)
 
             // ── Content ────────────────────────────────────────────────
@@ -535,15 +535,15 @@ struct SessionRowItem: View {
 
                     Text(timeString)
                         .font(.dianeCaption)
-                        .foregroundStyle(isActive ? Color.dianePrimary : Color.dianeTextPlaceholder)
+                        .foregroundStyle(isActive ? Color.dianePrimary : Color.dianeTextSecondary)
                 }
 
                 // Bottom row: last message + message count badge
                 HStack(alignment: .center, spacing: Spacing.xs) {
                     // Delivered checkmark
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(isActive ? Color.dianePrimary : Color.dianeTextPlaceholder)
+                        .font(.dianeCaption)
+                        .foregroundStyle(isActive ? Color.dianePrimary : Color.dianeTextSecondary)
 
                     Text(lastMessage)
                         .font(.dianeBodySmall)
@@ -555,12 +555,12 @@ struct SessionRowItem: View {
                     // Message count badge
                     if messageCount > 0 {
                         Text("\(messageCount)")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, messageCount > 9 ? 6 : 7)
+                            .font(.dianeCaption.weight(.bold))
+                            .foregroundStyle(Color.dianeOnPrimary)
+                            .padding(.horizontal, Spacing.xs + 2)
                             .padding(.vertical, 3)
                             .background(
-                                isActive ? Color.dianePrimary : Color.dianeTextSecondary.opacity(0.5),
+                                isActive ? Color.dianePrimary : Color.dianeTextSecondary,
                                 in: Capsule()
                             )
                     }
@@ -582,7 +582,10 @@ struct SessionRowItem: View {
                 .frame(height: 0.5)
                 .padding(.leading, 54 + Spacing.md + Spacing.lg)
         }
-        .animation(Motion.smooth, value: isSelected)
+        .dianeAnimation(Motion.smooth, value: isSelected)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(session.title ?? "Diane Session"), \(session.status.rawValue), \(timeString). \(lastMessage)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -598,12 +601,12 @@ struct SessionRowSkeleton: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    RoundedRectangle(cornerRadius: 4).fill(Color.dianeBorder).frame(width: 140, height: 13)
+                    RoundedRectangle.diane(Radius.xs).fill(Color.dianeBorder).frame(width: 140, height: 13)
                     Spacer()
-                    RoundedRectangle(cornerRadius: 4).fill(Color.dianeBorderSubtle).frame(width: 40, height: 11)
+                    RoundedRectangle.diane(Radius.xs).fill(Color.dianeBorderSubtle).frame(width: 40, height: 11)
                 }
                 HStack {
-                    RoundedRectangle(cornerRadius: 4).fill(Color.dianeBorderSubtle).frame(width: 200, height: 11)
+                    RoundedRectangle.diane(Radius.xs).fill(Color.dianeBorderSubtle).frame(width: 200, height: 11)
                     Spacer()
                     Capsule().fill(Color.dianeBorder).frame(width: 24, height: 18)
                 }
@@ -618,6 +621,7 @@ struct SessionRowSkeleton: View {
                 .padding(.leading, 54 + Spacing.md + Spacing.lg)
         }
         .shimmer()
+        .accessibilityHidden(true)
     }
 }
 
@@ -641,10 +645,7 @@ struct ScheduledSessionSheet: View {
     private var scheduledDate: Date { session.scheduledAt ?? session.startedAt }
 
     private var formattedDate: String {
-        let f = DateFormatter()
-        f.dateStyle = .full
-        f.timeStyle = .short
-        return f.string(from: scheduledDate)
+        scheduledDate.formatted(date: .complete, time: .shortened)
     }
 
     private var countdown: String {
@@ -665,17 +666,15 @@ struct ScheduledSessionSheet: View {
 
                     // ── Hero ──────────────────────────────────────────
                     VStack(spacing: Spacing.md) {
-                        ZStack {
-                            Circle()
-                                .fill(Color.dianeWarning.opacity(0.12))
-                                .frame(width: 72, height: 72)
-                            Image(systemName: "calendar.badge.clock")
-                                .font(.system(size: 28, weight: .semibold))
-                                .foregroundStyle(Color.dianeWarning)
-                        }
-                        VStack(spacing: 4) {
+                        Image(systemName: "calendar.badge.clock")
+                            .font(.dianeHeadline.weight(.semibold))
+                            .foregroundStyle(Color.dianeWarning)
+                            .frame(width: 72, height: 72)
+                            .background(Color.dianeWarning.opacity(0.14), in: Circle())
+                            .accessibilityHidden(true)
+                        VStack(spacing: Spacing.xs) {
                             Text(session.title ?? "Scheduled Session")
-                                .font(.dianeSubhead)
+                                .font(.dianeHeadline)
                                 .foregroundStyle(Color.dianeTextPrimary)
                                 .multilineTextAlignment(.center)
                             Text(countdown)
@@ -700,35 +699,26 @@ struct ScheduledSessionSheet: View {
                             infoRow(icon: "tag", label: "Topics", value: topics.prefix(3).joined(separator: ", "))
                         }
                     }
-                    .background(
-                        RoundedRectangle(cornerRadius: Radius.lg)
-                            .fill(Color.dianeSurface)
-                            .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                                .strokeBorder(Color.dianeBorder, lineWidth: 1))
-                    )
+                    .dianeCardStyle()
                     .padding(.horizontal, Spacing.lg)
 
                     // ── Reschedule date picker ─────────────────────────
                     if showReschedule {
                         VStack(spacing: Spacing.sm) {
                             DatePicker(
-                                "",
+                                "New date and time",
                                 selection: $newDate,
                                 in: Date()...,
                                 displayedComponents: [.date, .hourAndMinute]
                             )
+                            .labelsHidden()
                             .datePickerStyle(.graphical)
                             .tint(Color.dianePrimary)
                             .padding(.horizontal, Spacing.sm)
-                            .background(
-                                RoundedRectangle(cornerRadius: Radius.lg)
-                                    .fill(Color.dianeSurface)
-                                    .overlay(RoundedRectangle(cornerRadius: Radius.lg)
-                                        .strokeBorder(Color.dianeBorder, lineWidth: 1))
-                            )
+                            .dianeCardStyle()
                             .padding(.horizontal, Spacing.lg)
 
-                            Button {
+                            DianePrimaryButton("Confirm Reschedule", isLoading: isLoading) {
                                 Task {
                                     isLoading = true
                                     await vm.rescheduleSession(id: session.id, scheduledAt: newDate)
@@ -737,32 +727,7 @@ struct ScheduledSessionSheet: View {
                                     onDismiss()
                                     dismiss()
                                 }
-                            } label: {
-                                ZStack {
-                                    if isLoading {
-                                        ProgressView().tint(.white)
-                                    } else {
-                                        HStack(spacing: Spacing.xs) {
-                                            Image(systemName: "calendar.badge.checkmark")
-                                                .font(.system(size: 12, weight: .bold))
-                                            Text("Confirm Reschedule")
-                                                .font(.dianeLabel)
-                                        }
-                                        .foregroundStyle(.white)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, Spacing.sm)
-                                .background(
-                                    LinearGradient(
-                                        colors: [Color(hex: "C98A1A"), Color(hex: "E0A830")],
-                                        startPoint: .topLeading, endPoint: .bottomTrailing
-                                    ),
-                                    in: RoundedRectangle(cornerRadius: Radius.md)
-                                )
                             }
-                            .buttonStyle(.plain)
-                            .disabled(isLoading)
                             .padding(.horizontal, Spacing.lg)
                         }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -777,19 +742,15 @@ struct ScheduledSessionSheet: View {
                             onBegin(session)
                             dismiss()
                         } label: {
-                            HStack(spacing: Spacing.xs) {
-                                Image(systemName: "bolt.fill")
-                                    .font(.system(size: 12, weight: .bold))
-                                Text("Begin Now")
-                                    .font(.dianeLabel)
-                            }
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Spacing.md)
-                            .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
-                            .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
+                            Label("Begin Now", systemImage: "bolt.fill")
+                                .font(.dianeSubhead)
+                                .foregroundStyle(Color.dianeOnPrimary)
+                                .frame(maxWidth: .infinity, minHeight: 52)
+                                .background(LinearGradient.dianePrimary, in: RoundedRectangle.diane(Radius.md))
+                                .dianeElevation(Elevation.action)
+                                .contentShape(RoundedRectangle.diane(Radius.md))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(DianePressStyle())
 
                         HStack(spacing: Spacing.sm) {
                             // Reschedule
@@ -801,21 +762,20 @@ struct ScheduledSessionSheet: View {
                             } label: {
                                 HStack(spacing: Spacing.xs) {
                                     Image(systemName: "calendar.badge.clock")
-                                        .font(.system(size: 12, weight: .semibold))
+                                        .font(.dianeCaption.weight(.semibold))
                                     Text(showReschedule ? "Cancel" : "Reschedule")
                                         .font(.dianeLabel)
                                 }
                                 .foregroundStyle(Color.dianeWarning)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, Spacing.md)
+                                .frame(maxWidth: .infinity, minHeight: 52)
                                 .background(
-                                    RoundedRectangle(cornerRadius: Radius.md)
+                                    RoundedRectangle.diane(Radius.md)
                                         .fill(Color.dianeWarning.opacity(0.08))
-                                        .overlay(RoundedRectangle(cornerRadius: Radius.md)
+                                        .overlay(RoundedRectangle.diane(Radius.md)
                                             .strokeBorder(Color.dianeWarning.opacity(0.30), lineWidth: 1))
                                 )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(DianePressStyle())
 
                             // Cancel session
                             Button {
@@ -829,21 +789,20 @@ struct ScheduledSessionSheet: View {
                             } label: {
                                 HStack(spacing: Spacing.xs) {
                                     Image(systemName: "xmark.circle")
-                                        .font(.system(size: 12, weight: .semibold))
+                                        .font(.dianeCaption.weight(.semibold))
                                     Text("Cancel")
                                         .font(.dianeLabel)
                                 }
                                 .foregroundStyle(Color.dianeError)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, Spacing.md)
+                                .frame(maxWidth: .infinity, minHeight: 52)
                                 .background(
-                                    RoundedRectangle(cornerRadius: Radius.md)
+                                    RoundedRectangle.diane(Radius.md)
                                         .fill(Color.dianeError.opacity(0.08))
-                                        .overlay(RoundedRectangle(cornerRadius: Radius.md)
+                                        .overlay(RoundedRectangle.diane(Radius.md)
                                             .strokeBorder(Color.dianeError.opacity(0.30), lineWidth: 1))
                                 )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(DianePressStyle())
                             .disabled(isLoading)
                         }
                     }
@@ -861,20 +820,22 @@ struct ScheduledSessionSheet: View {
                     StatusPill(status: .scheduled)
                 }
             }
-            .animation(Motion.smooth, value: showReschedule)
+            .dianeAnimation(Motion.smooth, value: showReschedule)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .presentationCornerRadius(Radius.xl)
     }
 
     @ViewBuilder
     private func infoRow(icon: String, label: String, value: String) -> some View {
         HStack(spacing: Spacing.md) {
             Image(systemName: icon)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Color.dianeSecondary)
+                .font(.dianeBodySmall.weight(.medium))
+                .foregroundStyle(Color.dianePrimary)
                 .frame(width: 20)
                 .padding(.leading, Spacing.md)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(label)
                     .font(.dianeCaption)

@@ -13,6 +13,22 @@ final class AuthViewModel: ObservableObject {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
+
+        #if DEBUG
+        // Offline admin login while the server is down. Debug builds only.
+        // The token is fake, so any API call that reaches a live server gets
+        // a 401 and logs the session out.
+        if email.trimmingCharacters(in: .whitespaces).lowercased() == "admin", password == "admin123" {
+            let expiry = ISO8601DateFormatter().string(from: Date().addingTimeInterval(60 * 60 * 24 * 30))
+            auth.save(
+                token: "debug-offline-admin-token",
+                expiresAt: expiry,
+                user: User(id: "debug-admin", email: "admin", name: "Admin")
+            )
+            return
+        }
+        #endif
+
         do {
             let response: AuthResponse = try await api.request(
                 .login,

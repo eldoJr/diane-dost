@@ -32,7 +32,7 @@ enum APIError: LocalizedError {
 final class APIClient {
     static let shared = APIClient()
 
-    private let baseURL = "https://diane-ai-therapist.onrender.com/api"
+    private let baseURL = "https://diane-ai-therapist-uswr.onrender.com/api"
     private let session: URLSession
 
     // Retryable network error codes (connection lost, timed out, cannot connect)

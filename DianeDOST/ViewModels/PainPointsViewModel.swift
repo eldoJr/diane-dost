@@ -6,16 +6,23 @@ final class PainPointsViewModel: ObservableObject {
     @Published var painPoints: [PainPoint] = []
     @Published var isLoading = false
     @Published var errorMessage: String?
+    /// True after the first fetch finished (success or failure).
+    @Published private(set) var hasLoaded = false
+    /// True when the last fetch failed.
+    @Published private(set) var fetchFailed = false
 
     private let api = APIClient.shared
 
     func fetch() async {
         isLoading = true
-        defer { isLoading = false }
+        errorMessage = nil
+        defer { isLoading = false; hasLoaded = true }
         do {
             let response: PainPointsResponse = try await api.request(.getPainPoints)
             painPoints = response.painPoints
+            fetchFailed = false
         } catch {
+            fetchFailed = true
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
     }

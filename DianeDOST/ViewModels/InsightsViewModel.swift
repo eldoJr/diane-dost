@@ -7,6 +7,10 @@ final class InsightsViewModel: ObservableObject {
     @Published var unreadCount = 0
     @Published var isLoading = false
     @Published var errorMessage: String?
+    /// True after the first full (not unread-only) fetch finished.
+    @Published private(set) var hasLoaded = false
+    /// True when the last full fetch failed.
+    @Published private(set) var fetchFailed = false
 
     private let api = APIClient.shared
 
@@ -20,8 +24,11 @@ final class InsightsViewModel: ObservableObject {
             } else {
                 insights = result
                 unreadCount = result.filter { !$0.isRead }.count
+                fetchFailed = false
+                hasLoaded = true
             }
         } catch {
+            if !unreadOnly { fetchFailed = true; hasLoaded = true }
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
     }

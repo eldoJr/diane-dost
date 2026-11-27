@@ -23,14 +23,15 @@ struct InsightsView: View {
 
                 VStack(spacing: 0) {
                     // ── Tab picker ─────────────────────────────────────
-                    Picker("", selection: $tab) {
+                    Picker("Section", selection: $tab) {
                         Text("Insights").tag(InsightsTab.insights)
                         Text("Pain Points").tag(InsightsTab.painPoints)
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal, Spacing.lg)
                     .padding(.vertical, Spacing.sm)
-                    .background(Color.dianeChrome)
+                    .background(DianeMaterial.bar)
+                    .accessibilityLabel("Insights section")
 
                     Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
 
@@ -70,9 +71,19 @@ struct InsightsView: View {
                 }
 
                 // ── Content ────────────────────────────────────
-                if vm.isLoading && vm.insights.isEmpty {
+                if (vm.isLoading || !vm.hasLoaded) && vm.insights.isEmpty {
                     loadingState
                         .padding(.top, Spacing.md)
+                } else if vm.fetchFailed && vm.insights.isEmpty {
+                    DianeStateView(
+                        icon: "wifi.exclamationmark",
+                        tint: Color.dianeWarning,
+                        title: "Can't load your insights",
+                        message: "We couldn't reach the server. Check your connection and try again.",
+                        actionTitle: "Try again",
+                        actionIcon: "arrow.clockwise"
+                    ) { Task { await vm.fetchInsights() } }
+                    .padding(.top, Spacing.xxl)
                 } else if displayed.isEmpty {
                     emptyState
                 } else {
@@ -130,31 +141,35 @@ struct InsightsView: View {
         Button {
             withAnimation(Motion.smooth) { selectedType = type }
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: Spacing.xs) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.dianeCaption.weight(.semibold))
+                    .accessibilityHidden(true)
                 Text(label)
                     .font(.dianeLabel)
                 if count > 0 {
                     Text("\(count)")
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .font(.dianeCaption.weight(.bold))
                         .foregroundStyle(isActive ? Color.dianePrimary : Color.dianeTextSecondary)
-                        .padding(.horizontal, 5)
+                        .padding(.horizontal, Spacing.xs + 1)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(isActive ? .white : Color.dianeBorder))
+                        .background(Capsule().fill(isActive ? Color.white : Color.dianeBorderSubtle))
                 }
             }
-            .foregroundStyle(isActive ? .white : Color.dianeTextSecondary)
+            .foregroundStyle(isActive ? Color.dianeOnPrimary : Color.dianeTextSecondary)
             .padding(.horizontal, Spacing.md)
-            .padding(.vertical, Spacing.sm)
+            .frame(minHeight: 36)
             .background(
                 Capsule()
                     .fill(isActive ? AnyShapeStyle(LinearGradient.dianePrimary) : AnyShapeStyle(Color.dianeSurface))
                     .overlay(Capsule().strokeBorder(isActive ? Color.clear : Color.dianeBorder, lineWidth: 1))
             )
+            .frame(minHeight: Layout.minTapTarget)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .animation(Motion.default, value: isActive)
+        .buttonStyle(DianePressStyle())
+        .dianeAnimation(Motion.default, value: isActive)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     // MARK: Loading state
@@ -171,48 +186,16 @@ struct InsightsView: View {
     // MARK: Empty state
 
     private var emptyState: some View {
-        VStack(spacing: Spacing.lg) {
-            ZStack {
-                Circle()
-                    .fill(Color(hex: "EDE9FF"))
-                    .frame(width: 88, height: 88)
-                Image(systemName: selectedType == nil ? "sparkles" : (selectedType?.icon ?? "sparkles"))
-                    .font(.system(size: 34, weight: .medium))
-                    .foregroundStyle(Color(hex: "7B6CF0"))
-            }
-
-            VStack(spacing: Spacing.xs) {
-                Text(selectedType == nil ? "No insights yet" : "No \(selectedType!.displayName.lowercased()) insights")
-                    .font(.dianeSubhead)
-                    .foregroundStyle(Color.dianeTextPrimary)
-                Text(selectedType == nil
-                     ? "Diane analyses your sessions and mood logs\nto surface personalised insights over time."
-                     : "No insights of this type have been generated yet.\nKeep engaging with Diane to unlock more.")
-                    .font(.dianeCaption)
-                    .foregroundStyle(Color.dianeTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(3)
-            }
-
-            if selectedType != nil {
-                Button { withAnimation(Motion.smooth) { selectedType = nil } } label: {
-                    HStack(spacing: Spacing.xs) {
-                        Text("View all insights")
-                            .font(.dianeLabel)
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 10, weight: .semibold))
-                    }
-                    .foregroundStyle(Color(hex: "7B6CF0"))
-                    .padding(.horizontal, Spacing.lg)
-                    .padding(.vertical, Spacing.sm)
-                    .background(Capsule().strokeBorder(Color(hex: "7B6CF0").opacity(0.4), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .frame(maxWidth: .infinity)
+        DianeStateView(
+            icon: selectedType?.icon ?? "sparkles",
+            title: selectedType == nil ? "No insights yet" : "No \(selectedType!.displayName.lowercased()) insights",
+            message: selectedType == nil
+                ? "Diane analyses your sessions and mood logs to surface personalised insights over time."
+                : "No insights of this type have been generated yet. Keep engaging with Diane to unlock more.",
+            actionTitle: selectedType == nil ? nil : "View all insights",
+            actionIcon: "arrow.right"
+        ) { withAnimation(Motion.smooth) { selectedType = nil } }
         .padding(.vertical, Spacing.xxl)
-        .padding(.horizontal, Spacing.lg)
     }
 }
 
@@ -237,10 +220,10 @@ private struct InsightsSummaryCard: View {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     HStack(spacing: Spacing.xs) {
                         Image(systemName: "sparkles")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.dianeBodySmall.weight(.semibold))
                             .foregroundStyle(Color.dianePrimary)
                         Text("Your Insights")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .font(.dianeCaption.weight(.bold))
                             .tracking(1.2)
                             .foregroundStyle(Color.dianePrimary)
                             .textCase(.uppercase)
@@ -257,7 +240,7 @@ private struct InsightsSummaryCard: View {
                 if unread > 0 {
                     VStack(spacing: 2) {
                         Text("\(unread)")
-                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .font(.dianeSubhead.weight(.bold))
                             .foregroundStyle(Color.dianePrimary)
                         Text("unread")
                             .font(.dianeCaption)
@@ -286,7 +269,7 @@ private struct InsightsSummaryCard: View {
     private func summaryCell(value: String, label: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .font(.dianeBody.weight(.bold))
                 .foregroundStyle(Color.dianeTextPrimary)
             Text(label)
                 .font(.dianeCaption)
@@ -313,30 +296,30 @@ struct InsightCard: View {
     private var config: (icon: String, label: String, color: Color, actionLabel: String, actionIcon: String) {
         switch insight.type {
         case .pattern:
-            return ("waveform.path.ecg", "Pattern", Color(hex: "3A7FC1"), "Explore Pattern", "arrow.right.circle")
+            return ("waveform.path.ecg", "Pattern", .dianeInfo, "Explore Pattern", "arrow.right.circle")
         case .recommendation:
-            return ("lightbulb.fill", "Recommendation", Color(hex: "C98A1A"), "Apply This", "checkmark.circle")
+            return ("lightbulb.fill", "Recommendation", .dianeWarning, "Apply This", "checkmark.circle")
         case .warning:
-            return ("exclamationmark.triangle.fill", "Attention Needed", Color(hex: "E5534B"), "Address This", "shield.fill")
+            return ("exclamationmark.triangle.fill", "Attention Needed", .dianeError, "Address This", "shield.fill")
         case .milestone:
-            return ("star.fill", "Milestone", Color(hex: "3DAD78"), "Celebrate", "hands.sparkles.fill")
+            return ("star.fill", "Milestone", .dianeSuccess, "Celebrate", "hands.sparkles.fill")
         }
     }
 
     var body: some View {
-        Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
 
                 // ── Main row ───────────────────────────────────────────
+                Button(action: onTap) {
                 HStack(alignment: .top, spacing: Spacing.md) {
 
                     // Icon badge
                     ZStack {
-                        RoundedRectangle(cornerRadius: Radius.sm)
+                        RoundedRectangle.diane(Radius.sm)
                             .fill(config.color.opacity(insight.isRead ? 0.07 : 0.13))
                             .frame(width: 46, height: 46)
                         Image(systemName: config.icon)
-                            .font(.system(size: 19, weight: .medium))
+                            .font(.dianeSubhead.weight(.medium))
                             .foregroundStyle(config.color.opacity(insight.isRead ? 0.6 : 1.0))
                     }
 
@@ -345,7 +328,7 @@ struct InsightCard: View {
                         // Header row
                         HStack(alignment: .center, spacing: Spacing.xs) {
                             Text(config.label.uppercased())
-                                .font(.system(size: 9, weight: .bold, design: .rounded))
+                                .font(.dianeCaption.weight(.bold))
                                 .tracking(1)
                                 .foregroundStyle(config.color.opacity(insight.isRead ? 0.6 : 1.0))
                                 .padding(.horizontal, Spacing.sm)
@@ -360,7 +343,7 @@ struct InsightCard: View {
                                         .fill(Color.dianePrimary)
                                         .frame(width: 6, height: 6)
                                     Text("New")
-                                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                                        .font(.dianeCaption.weight(.bold))
                                         .foregroundStyle(Color.dianePrimary)
                                 }
                                 .padding(.horizontal, 7)
@@ -369,9 +352,9 @@ struct InsightCard: View {
                             }
 
                             Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(Color.dianeTextPlaceholder)
-                                .animation(Motion.smooth, value: isExpanded)
+                                .font(.dianeCaption.weight(.semibold))
+                                .foregroundStyle(Color.dianeTextSecondary)
+                                .dianeAnimation(Motion.smooth, value: isExpanded)
                         }
 
                         // Content — truncated when collapsed
@@ -381,12 +364,12 @@ struct InsightCard: View {
                             .multilineTextAlignment(.leading)
                             .lineLimit(isExpanded ? nil : 2)
                             .fixedSize(horizontal: false, vertical: true)
-                            .animation(Motion.smooth, value: isExpanded)
+                            .dianeAnimation(Motion.smooth, value: isExpanded)
 
                         // Footer
                         HStack(spacing: Spacing.xs) {
                             Image(systemName: "clock")
-                                .font(.system(size: 10))
+                                .font(.dianeCaption)
                             Text(insight.createdAt, style: .relative)
                                 .font(.dianeCaption)
 
@@ -398,6 +381,10 @@ struct InsightCard: View {
                     }
                 }
                 .padding(Spacing.md)
+                .contentShape(Rectangle())
+                }
+                .buttonStyle(DianePressStyle(pressedScale: 0.99))
+                .accessibilityHint(isExpanded ? "Collapses the insight" : "Expands the insight")
 
                 // ── Expanded detail ────────────────────────────────────
                 if isExpanded {
@@ -427,20 +414,20 @@ struct InsightCard: View {
                             Button(action: onAction) {
                                 VStack(spacing: Spacing.xs) {
                                     Image(systemName: config.actionIcon)
-                                        .font(.system(size: 18, weight: .medium))
+                                        .font(.dianeSubhead.weight(.medium))
                                         .foregroundStyle(config.color)
                                     Text(config.actionLabel)
-                                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                        .font(.dianeCaption.weight(.semibold))
                                         .foregroundStyle(config.color)
                                         .multilineTextAlignment(.center)
                                 }
                                 .frame(width: 72)
                                 .padding(.vertical, Spacing.sm)
-                                .background(config.color.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.sm))
-                                .overlay(RoundedRectangle(cornerRadius: Radius.sm)
+                                .background(config.color.opacity(0.08), in: RoundedRectangle.diane(Radius.sm))
+                                .overlay(RoundedRectangle.diane(Radius.sm)
                                     .strokeBorder(config.color.opacity(0.20), lineWidth: 1))
                             } 
-                            .buttonStyle(.plain)
+                            .buttonStyle(DianePressStyle())
                             .accessibilityLabel(config.actionLabel)
                         }
                         .padding(.horizontal, Spacing.md)
@@ -450,10 +437,10 @@ struct InsightCard: View {
                 }
             }
             .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
+                RoundedRectangle.diane(Radius.lg)
                     .fill(Color.dianeSurface)
                     .overlay(
-                        RoundedRectangle(cornerRadius: Radius.lg)
+                        RoundedRectangle.diane(Radius.lg)
                             .strokeBorder(
                                 isExpanded
                                     ? config.color.opacity(0.45)
@@ -463,10 +450,7 @@ struct InsightCard: View {
                     )
             )
             .dianeElevation(isExpanded ? Elevation.mid : Elevation.low)
-            .opacity(insight.isRead && !isExpanded ? 0.70 : 1.0)
-        }
-        .buttonStyle(.plain)
-        .animation(Motion.smooth, value: isExpanded)
+        .dianeAnimation(Motion.smooth, value: isExpanded)
     }
 }
 
@@ -498,7 +482,7 @@ struct ConfidenceBadge: View {
                 .fill(dotColor)
                 .frame(width: 5, height: 5)
             Text(label)
-                .font(.system(size: 9, weight: .medium, design: .rounded))
+                .font(.dianeCaption.weight(.medium))
                 .foregroundStyle(Color.dianeTextSecondary)
         }
         .padding(.horizontal, Spacing.sm)
@@ -512,7 +496,7 @@ struct ConfidenceBadge: View {
 private struct InsightCardSkeleton: View {
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.md) {
-            RoundedRectangle(cornerRadius: Radius.sm)
+            RoundedRectangle.diane(Radius.sm)
                 .fill(Color.dianeBorder)
                 .frame(width: 46, height: 46)
 
@@ -522,8 +506,8 @@ private struct InsightCardSkeleton: View {
                     Spacer()
                     Capsule().fill(Color.dianeBorder).frame(width: 44, height: 14)
                 }
-                RoundedRectangle(cornerRadius: 4).fill(Color.dianeBorderSubtle).frame(height: 13)
-                RoundedRectangle(cornerRadius: 4).fill(Color.dianeBorderSubtle).frame(width: 220, height: 13)
+                RoundedRectangle.diane(Radius.xs).fill(Color.dianeBorderSubtle).frame(height: 13)
+                RoundedRectangle.diane(Radius.xs).fill(Color.dianeBorderSubtle).frame(width: 220, height: 13)
                 HStack {
                     Capsule().fill(Color.dianeBorder).frame(width: 64, height: 11)
                     Spacer()
@@ -533,9 +517,9 @@ private struct InsightCardSkeleton: View {
         }
         .padding(Spacing.md)
         .background(
-            RoundedRectangle(cornerRadius: Radius.lg)
+            RoundedRectangle.diane(Radius.lg)
                 .fill(Color.dianeSurface)
-                .overlay(RoundedRectangle(cornerRadius: Radius.lg)
+                .overlay(RoundedRectangle.diane(Radius.lg)
                     .strokeBorder(Color.dianeBorder, lineWidth: 1))
         )
         .shimmer()
@@ -584,10 +568,10 @@ extension InsightType: CaseIterable {
 extension InsightType {
     var accentColor: Color {
         switch self {
-        case .pattern:        return Color(hex: "3A7FC1")
-        case .recommendation: return Color(hex: "C98A1A")
-        case .warning:        return Color(hex: "E5534B")
-        case .milestone:      return Color(hex: "3DAD78")
+        case .pattern:        return .dianeInfo
+        case .recommendation: return .dianeWarning
+        case .warning:        return .dianeError
+        case .milestone:      return .dianeSuccess
         }
     }
 
@@ -621,11 +605,11 @@ struct InsightDetailView: View {
                     // Header: icon, type, time
                     HStack(spacing: Spacing.md) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: Radius.md)
+                            RoundedRectangle.diane(Radius.md)
                                 .fill(color.opacity(0.13))
                                 .frame(width: 52, height: 52)
                             Image(systemName: insight.type.icon)
-                                .font(.system(size: 22, weight: .medium))
+                                .font(.dianeSubhead.weight(.medium))
                                 .foregroundStyle(color)
                         }
                         VStack(alignment: .leading, spacing: 2) {
@@ -695,10 +679,10 @@ struct InsightDetailView: View {
         Button(action: action) {
             HStack(spacing: Spacing.md) {
                 Image(systemName: icon)
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.dianeBody.weight(.medium))
                     .foregroundStyle(color)
                     .frame(width: 36, height: 36)
-                    .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.sm))
+                    .background(color.opacity(0.12), in: RoundedRectangle.diane(Radius.sm))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.dianeSubhead)
@@ -709,12 +693,14 @@ struct InsightDetailView: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.dianeTextPlaceholder)
+                    .font(.dianeCaption.weight(.semibold))
+                    .foregroundStyle(Color.dianeTextSecondary)
             }
             .padding(.vertical, Spacing.sm)
+            .frame(minHeight: Layout.minTapTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DianePressStyle(pressedScale: 1))
+        .accessibilityElement(children: .combine)
     }
 }

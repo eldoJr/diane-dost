@@ -6,16 +6,22 @@ final class SessionViewModel: ObservableObject {
     @Published var sessions: [Session] = []
     @Published var isLoading = false
     @Published var errorMessage: String?
+    /// True after the first fetch finished (success or failure).
+    @Published private(set) var hasLoaded = false
+    /// True when the last `fetchSessions` call failed.
+    @Published private(set) var fetchFailed = false
 
     private let api = APIClient.shared
 
     func fetchSessions(status: String? = nil) async {
         isLoading = true
-        defer { isLoading = false }
+        defer { isLoading = false; hasLoaded = true }
         do {
             let result: [Session] = try await api.request(.listSessions(page: 1, limit: 20, status: status))
             sessions = result
+            fetchFailed = false
         } catch {
+            fetchFailed = true
             errorMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
         }
     }

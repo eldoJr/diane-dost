@@ -20,18 +20,18 @@ struct ChatView: View {
     @ViewBuilder
     private func chatErrorState(message: String) -> some View {
         VStack(spacing: Spacing.lg) {
-            ZStack {
-                Circle().fill(Color.dianeError.opacity(0.10)).frame(width: 64, height: 64)
-                Image(systemName: "wifi.exclamationmark")
-                    .font(.system(size: 26, weight: .medium))
-                    .foregroundStyle(Color.dianeError)
-            }
+            Image(systemName: "wifi.exclamationmark")
+                .font(.dianeHeadline)
+                .foregroundStyle(Color.dianeError)
+                .frame(width: 64, height: 64)
+                .background(Color.dianeError.opacity(0.12), in: Circle())
+                .accessibilityHidden(true)
             VStack(spacing: Spacing.xs) {
                 Text("Couldn't connect to Diane")
                     .font(.dianeSubhead)
                     .foregroundStyle(Color.dianeTextPrimary)
                 Text(message)
-                    .font(.dianeCaption)
+                    .font(.dianeBodySmall)
                     .foregroundStyle(Color.dianeTextSecondary)
                     .multilineTextAlignment(.center)
             }
@@ -39,19 +39,15 @@ struct ChatView: View {
                 vm.errorMessage = nil
                 vm.refresh()
             } label: {
-                HStack(spacing: Spacing.xs) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text("Try Again")
-                        .font(.dianeLabel)
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, Spacing.xl)
-                .padding(.vertical, Spacing.sm)
-                .background(LinearGradient.dianePrimary, in: Capsule())
-                .shadow(color: Color.dianePrimary.opacity(0.30), radius: 8, y: 3)
+                Label("Try Again", systemImage: "arrow.clockwise")
+                    .font(.dianeLabel)
+                    .foregroundStyle(Color.dianeOnPrimary)
+                    .padding(.horizontal, Spacing.xl)
+                    .frame(minHeight: Layout.minTapTarget)
+                    .background(LinearGradient.dianePrimary, in: Capsule())
+                    .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DianePressStyle())
         }
         .frame(maxWidth: .infinity)
     }
@@ -92,8 +88,8 @@ struct ChatView: View {
                         }
                     }
                     .padding(.vertical, Spacing.md)
-                    .animation(.spring(response: 0.4, dampingFraction: 0.72), value: vm.messages.count)
-                    .animation(.spring(response: 0.35, dampingFraction: 0.8), value: vm.isTyping)
+                    .dianeAnimation(.spring(response: 0.4, dampingFraction: 0.72), value: vm.messages.count)
+                    .dianeAnimation(.spring(response: 0.35, dampingFraction: 0.8), value: vm.isTyping)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: vm.messages.count) {
@@ -125,27 +121,26 @@ struct ChatView: View {
                             HStack(spacing: Spacing.xs) {
                                 ForEach(vm.quickReplies, id: \.self) { reply in
                                     Button {
-                                        inputText = reply
-                                        let content = reply
                                         inputText = ""
-                                        Task { await vm.send(content: content) }
+                                        Task { await vm.send(content: reply) }
                                     } label: {
                                         Text(reply)
-                                            .font(.dianeCaption)
+                                            .font(.dianeLabel)
                                             .foregroundStyle(Color.dianePrimary)
                                             .padding(.horizontal, Spacing.md)
-                                            .padding(.vertical, Spacing.sm)
+                                            .frame(minHeight: 36)
                                             .background(
                                                 Capsule()
-                                                    .fill(Color.dianePrimary.opacity(0.08))
-                                                    .overlay(Capsule().strokeBorder(Color.dianePrimary.opacity(0.25), lineWidth: 1))
+                                                    .fill(Color.dianePrimary.opacity(0.10))
+                                                    .overlay(Capsule().strokeBorder(Color.dianePrimary.opacity(0.30), lineWidth: 1))
                                             )
+                                            .frame(minHeight: Layout.minTapTarget)
+                                            .contentShape(Rectangle())
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(DianePressStyle())
                                 }
                             }
                             .padding(.horizontal, Spacing.md)
-                            .padding(.vertical, Spacing.sm)
                         }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
@@ -157,9 +152,18 @@ struct ChatView: View {
                     }
                     .padding(.horizontal, Spacing.md)
                     .padding(.vertical, Spacing.sm)
-                    .background(Color.dianeChrome)
+                    .background(DianeMaterial.bar)
                 }
-                .animation(Motion.smooth, value: vm.quickReplies.isEmpty)
+                .dianeAnimation(Motion.smooth, value: vm.quickReplies.isEmpty)
+            } else if session.status == .closed || session.status == .archived || vm.sessionEnded {
+                Label("This session has ended", systemImage: "checkmark.circle")
+                    .font(.dianeBodySmall)
+                    .foregroundStyle(Color.dianeTextSecondary)
+                    .frame(maxWidth: .infinity, minHeight: Layout.minTapTarget + Spacing.sm)
+                    .background(DianeMaterial.bar)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(Color.dianeBorderSubtle).frame(height: 1)
+                    }
             }
         }
         .navigationBarBackButtonHidden(true)
@@ -168,10 +172,13 @@ struct ChatView: View {
             ToolbarItem(placement: .navigationBarLeading) {
                 Button(action: { dismiss() }) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.dianeSubhead)
                         .foregroundStyle(Color.dianeTextPrimary)
+                        .frame(width: Layout.minTapTarget, height: Layout.minTapTarget, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DianePressStyle(pressedScale: 1))
+                .accessibilityLabel("Back")
             }
             ToolbarItem(placement: .principal) {
                 ZStack(alignment: .bottomTrailing) {
@@ -184,25 +191,33 @@ struct ChatView: View {
                             .overlay(Circle().strokeBorder(Color.dianeChrome, lineWidth: 1.5))
                     }
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(isActive ? "Wayfinder, online" : "Wayfinder")
             }
             ToolbarItemGroup(placement: .navigationBarTrailing) {
                 Button(action: { vm.refresh() }) {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.dianeBody.weight(.semibold))
                         .foregroundStyle(Color.dianeTextSecondary)
+                        .frame(width: Layout.minTapTarget, height: Layout.minTapTarget)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DianePressStyle(pressedScale: 1))
+                .accessibilityLabel("Refresh messages")
                 if isActive {
                     Button(action: { showEndConfirm = true }) {
                         Image(systemName: "square.and.arrow.down")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.dianeBody.weight(.semibold))
                             .foregroundStyle(Color.dianeTextSecondary)
+                            .frame(width: Layout.minTapTarget, height: Layout.minTapTarget)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(DianePressStyle(pressedScale: 1))
+                    .accessibilityLabel("End session")
                 }
             }
         }
-        .toolbarBackground(Color.dianeChrome, for: .navigationBar)
+        .toolbarBackground(DianeMaterial.bar, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .confirmationDialog("End this session?", isPresented: $showEndConfirm, titleVisibility: .visible) {
             Button("End Session", role: .destructive) {
@@ -242,6 +257,7 @@ struct CloseSessionSheet: View {
     @State private var moodAfter: Double = 5
     @State private var summary = ""
     @Environment(\.dismiss) var dismiss
+    @ScaledMetric(relativeTo: .largeTitle) private var scoreSize: CGFloat = 56
 
     var body: some View {
         NavigationStack {
@@ -260,11 +276,15 @@ struct CloseSessionSheet: View {
 
                     VStack(spacing: Spacing.sm) {
                         Text("\(Int(moodAfter))")
-                            .font(.system(size: 48, weight: .bold, design: .rounded))
+                            .font(.system(size: scoreSize, weight: .bold, design: .rounded))
                             .foregroundStyle(moodColor(for: Int(moodAfter)))
+                            .contentTransition(.numericText())
+                            .accessibilityHidden(true)
                         Slider(value: $moodAfter, in: 1...10, step: 1)
                             .tint(moodColor(for: Int(moodAfter)))
                             .padding(.horizontal, Spacing.lg)
+                            .accessibilityLabel("Mood after session")
+                            .accessibilityValue("\(Int(moodAfter)) out of 10")
                     }
 
                     ZStack(alignment: .topLeading) {
@@ -284,15 +304,10 @@ struct CloseSessionSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(Spacing.md)
-                    .background(
-                        RoundedRectangle(cornerRadius: Radius.md)
-                            .fill(Color.dianeSurface)
-                            .overlay(RoundedRectangle(cornerRadius: Radius.md)
-                                .strokeBorder(Color.dianeBorder, lineWidth: 1))
-                    )
+                    .dianeCardStyle(radius: Radius.md, elevation: Elevation.low)
                     .padding(.horizontal, Spacing.lg)
 
-                    Button {
+                    DianePrimaryButton("Save & Close", isLoading: sessionVM.isLoading) {
                         Task {
                             await sessionVM.closeSession(
                                 id: sessionId,
@@ -302,23 +317,7 @@ struct CloseSessionSheet: View {
                             dismiss()
                             onDone()
                         }
-                    } label: {
-                        ZStack {
-                            if sessionVM.isLoading {
-                                ProgressView().tint(.white)
-                            } else {
-                                Text("Save & Close")
-                                    .font(.dianeLabel)
-                                    .foregroundStyle(.white)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Spacing.sm)
-                        .background(LinearGradient.dianePrimary, in: RoundedRectangle(cornerRadius: Radius.md))
-                        .shadow(color: Color.dianePrimary.opacity(0.28), radius: 8, y: 3)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(sessionVM.isLoading)
                     .padding(.horizontal, Spacing.lg)
 
                     Spacer()
@@ -328,5 +327,7 @@ struct CloseSessionSheet: View {
             .navigationTitle("Close Session")
             .navigationBarTitleDisplayMode(.inline)
         }
+        .presentationDetents([.large])
+        .presentationCornerRadius(Radius.xl)
     }
 }
